@@ -85,7 +85,7 @@ struct BannerView: View {
     }
 
     private var subtitle: String {
-        if isDark { return "Image is dark: tap the light" }
+        if isDark { return "Too dark: tap the light, or take a photo" }
         guard let result else { return "Hold steady" }
         let payment = result.payment
         switch result.banner {
@@ -323,51 +323,6 @@ private struct DateRow: View {
 }
 
 // MARK: - Category
-
-struct CategoryLabel: View {
-    let categories: CategoryResult?
-    @State private var showingTips = false
-
-    var body: some View {
-        let found = categories?.found ?? []
-        let mixed = categories?.isMixed ?? false
-        let hasTips = found.contains { $0.tip != nil }
-        Button { showingTips = true } label: {
-            HStack(spacing: 6) {
-                Text(text(found: found, mixed: mixed))
-                    // One category stays on one line and shrinks rather than break "Transportation".
-                    .lineLimit(mixed ? 2 : 1)
-                    .minimumScaleFactor(0.7)
-                if hasTips {
-                    // Tap-for-tip.
-                    Image(systemName: "lightbulb.max")
-                        .foregroundStyle(.orange)
-                }
-            }
-            .font(.subheadline)
-            .foregroundStyle(found.isEmpty ? Color.secondary : Color.primary)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
-            .background(mixed ? Color.orange.opacity(0.18) : Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 8))
-            .background(Color(.systemBackground), in: RoundedRectangle(cornerRadius: 8))
-        }
-        .buttonStyle(.plain)
-        .layoutPriority(1)
-        .disabled(!hasTips)
-        .accessibilityHint(hasTips ? "Shows a tax tip" : "")
-        .sheet(isPresented: $showingTips) {
-            TipSheet(categories: found.filter { $0.tip != nil })
-                // Half height, so the banner stays in view.
-                .presentationDetents([.medium, .large])
-        }
-    }
-
-    private func text(found: [CategoryRule], mixed: Bool) -> String {
-        if found.isEmpty { return "Category" }
-        if mixed { return "Mixed: " + found.map(\.label).joined(separator: " + ") }
-        return found[0].label
-    }
-}
 
 // MARK: - Tax tips
 

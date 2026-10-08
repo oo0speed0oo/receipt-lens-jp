@@ -32,6 +32,9 @@ final class TextReader: ObservableObject {
 
     let session = AVCaptureSession()
     private let frameReader = FrameReader()
+    private let photoOutput = AVCapturePhotoOutput()
+    /// Kept alive until its photo has been read.
+    private var photoReader: PhotoReader?
     private var camera: AVCaptureDevice?
 
     init() {
@@ -79,6 +82,38 @@ final class TextReader: ObservableObject {
         torchOn = turnOn
     }
 
+    /// The photo button: takes one sharp photo (with the flash if the scene needs it) and reads it.
+    /// Much clearer than video in low light. The photo stays in memory and is never saved.
+    func takePhoto(completion: @escaping ([String]) -> Void) {
+        guard cameraState == .running, !photoOutput.connections.isEmpty else {
+            completion([])
+            return
+        }
+        let settings = AVCapturePhotoSettings()
+        // Apple: the mode must be in supportedFlashModes, or capturePhoto raises an exception.
+        if photoOutput.supportedFlashModes.contains(.auto) { settings.flashMode = .auto }
+        settings.photoQualityPrioritization = photoOutput.maxPhotoQualityPrioritization
+        let reader = PhotoReader { [weak self] lines in
+            Task { @MainActor in
+                self?.photoReader = nil
+                completion(lines)
+            }
+        }
+        photoReader = reader
+        let output = photoOutput
+        FrameReader.sessionQueue.async { output.capturePhoto(with: settings, delegate: reader) }
+    }
+
+    /// Settings that help reading a receipt held close, especially in dim rooms.
+    /// Each one is checked for support first, as Apple's documentation requires.
+    nonisolated private static func tuneForReceipts(_ camera: AVCaptureDevice) {
+        guard (try? camera.lockForConfiguration()) != nil else { return }
+        defer { camera.unlockForConfiguration() }
+        if camera.isFocusModeSupported(.continuousAutoFocus) { camera.focusMode = .continuousAutoFocus }
+        if camera.isAutoFocusRangeRestrictionSupported { camera.autoFocusRangeRestriction = .near }
+        if camera.isLowLightBoostSupported { camera.automaticallyEnablesLowLightBoostWhenAvailable = true }
+    }
+
     private func configureAndRun() {
         guard
             let camera = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back),
@@ -91,8 +126,10 @@ final class TextReader: ObservableObject {
         hasTorch = camera.hasTorch
         let session = session
         let frameReader = frameReader
+        let photoOutput = photoOutput
         FrameReader.sessionQueue.async {
             if session.inputs.isEmpty {
+                Self.tuneForReceipts(camera)
                 session.beginConfiguration()
                 session.sessionPreset = .high
                 let output = AVCaptureVideoDataOutput()
@@ -102,6 +139,11 @@ final class TextReader: ObservableObject {
                 output.setSampleBufferDelegate(frameReader, queue: FrameReader.frameQueue)
                 if session.canAddInput(input) { session.addInput(input) }
                 if session.canAddOutput(output) { session.addOutput(output) }
+                if session.canAddOutput(photoOutput) {
+                    session.addOutput(photoOutput)
+                    // Set before the session starts (changing it later rebuilds the session).
+                    photoOutput.maxPhotoQualityPrioritization = .quality
+                }
                 session.commitConfiguration()
             }
             session.startRunning()
@@ -134,7 +176,7 @@ nonisolated final class FrameReader: NSObject, AVCaptureVideoDataOutputSampleBuf
         return languages.contains("ja-JP")
     }
 
-    private static func makeRequest() -> VNRecognizeTextRequest {
+    static func makeRequest() -> VNRecognizeTextRequest {
         let request = VNRecognizeTextRequest()
         request.revision = VNRecognizeTextRequestRevision3
         request.recognitionLevel = .accurate
@@ -181,5 +223,35 @@ nonisolated final class FrameReader: NSObject, AVCaptureVideoDataOutputSampleBuf
             }
         }
         return count == 0 ? 255 : Double(total) / Double(count)
+    }
+}
+
+/// Reads the text in one photo. The photo is only held in memory while it is read.
+nonisolated final class PhotoReader: NSObject, AVCapturePhotoCaptureDelegate, @unchecked Sendable {
+    private let completion: ([String]) -> Void
+
+    init(completion: @escaping ([String]) -> Void) {
+        self.completion = completion
+    }
+
+    func photoOutput(_ output: AVCapturePhotoOutput, didFinishProcessingPhoto photo: AVCapturePhoto, error: Error?) {
+        guard error == nil, let image = photo.cgImageRepresentation() else {
+            completion([])
+            return
+        }
+        let raw = photo.metadata[kCGImagePropertyOrientation as String] as? UInt32 ?? CGImagePropertyOrientation.right.rawValue
+        let orientation = CGImagePropertyOrientation(rawValue: raw) ?? .right
+        FrameReader.frameQueue.async {
+            let request = FrameReader.makeRequest()
+            let handler = VNImageRequestHandler(cgImage: image, orientation: orientation)
+            guard (try? handler.perform([request])) != nil else {
+                self.completion([])
+                return
+            }
+            let pieces = (request.results ?? []).compactMap { observation in
+                observation.topCandidates(1).first.map { TextPiece(box: observation.boundingBox, text: $0.string) }
+            }
+            self.completion(joinIntoRows(pieces))
+        }
     }
 }

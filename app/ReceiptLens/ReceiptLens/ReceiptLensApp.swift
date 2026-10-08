@@ -13,7 +13,7 @@ struct ReceiptLensApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            HomeView()
                 .environmentObject(settings)
         }
     }

@@ -25,6 +25,12 @@ Last updated 2026-10-08. The full planning document is saved in Claude as "Recei
 7. Tap-for-tip: a short tax tip with a source link and a last-checked date.
 8. Study words: words from the owner's list get a purple underline. Tapping one shows the meaning and reading and offers "add to quiz". The quiz is its own screen.
 
+## Added after the owner's first phone test (2026-10-08)
+9. Summary card under the banner: company, date and time, what it is, card or payment.
+10. Main menu at launch: Start scanning, set-up steps (add cards, download Japanese translation), quiz, settings.
+11. Photo button: reads one sharp still photo (auto flash, quality first) for low light. The photo is not saved.
+12. Clean scan screen: only the banner and summary by default; "Show all lines" per scan, or always via Settings.
+
 ## Later, only if wanted
 - A small tick when a registration number (T plus 13 digits) or a tax-rate marker is printed. It shows what is printed and calculates nothing.
 - Handwritten receipts.

@@ -11,6 +11,8 @@ public struct UserSettings: Codable, Sendable, Equatable {
     public var cardNicknames: [CardNickname] = []
     /// The owner's study list: underlined in purple on scans, and the source of the quiz.
     public var studyWords: [StudyWord] = []
+    /// Show every line of the receipt on the scan screen. Off by default so the receipt stays visible.
+    public var showAllLines = false
 
     public init() {}
 
@@ -37,6 +39,7 @@ public struct UserSettings: Codable, Sendable, Equatable {
         disabledDefaults = try container.decodeIfPresent(Set<String>.self, forKey: .disabledDefaults) ?? []
         cardNicknames = try container.decodeIfPresent([CardNickname].self, forKey: .cardNicknames) ?? []
         studyWords = try container.decodeIfPresent([StudyWord].self, forKey: .studyWords) ?? []
+        showAllLines = try container.decodeIfPresent(Bool.self, forKey: .showAllLines) ?? false
     }
 }
 

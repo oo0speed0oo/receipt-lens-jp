@@ -2,8 +2,8 @@
 //  ContentView.swift
 //  ReceiptLens
 //
-//  The scan screen: live camera behind, with the banner, lines and category on top.
-//  Step 5: auto-hold, the freeze and release button, the light button.
+//  The scan screen: live camera behind, with the banner and summary on top.
+//  Auto-hold, the photo button (best in low light), X to release, the light button.
 //
 
 import ReceiptLensCore
@@ -12,8 +12,7 @@ import SwiftUI
 struct ContentView: View {
     @StateObject private var reader = TextReader()
     @EnvironmentObject private var settings: SettingsStore
-    @State private var showingSettings = false
-    @State private var showingQuiz = false
+    @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
 
     /// Locked on a receipt until the user taps X. The lines stay in memory only.
@@ -21,6 +20,10 @@ struct ContentView: View {
     @State private var tracker = SteadinessTracker()
     /// Apple Translation results for the held receipt (iOS 18 and up). Memory only.
     @State private var machineTranslations: [String: String] = [:]
+    /// "Show all lines" for this receipt only.
+    @State private var showLinesThisScan = false
+    @State private var readingPhoto = false
+    @State private var photoFailed = false
 
     var body: some View {
         let lines = heldLines ?? Self.demo?.lines ?? reader.lines
@@ -29,6 +32,7 @@ struct ContentView: View {
         let nickname = result.flatMap { cardNickname(for: $0.payment, lines: lines, nicknames: settings.settings.cardNicknames) }
         // Only blame the light when nothing clear was read.
         let isDark = !held && (Self.demo?.dark ?? reader.isDark) && !(result?.isReceipt ?? false)
+        let showLines = (settings.settings.showAllLines || showLinesThisScan) && !lines.isEmpty && !isDark
 
         ZStack {
             if Self.demo == nil {
@@ -41,10 +45,7 @@ struct ContentView: View {
                 if let result, result.isReceipt, !isDark {
                     SummaryCard(result: result, cardNickname: nickname?.nickname)
                 }
-                if lines.isEmpty || isDark {
-                    // Leave the middle clear so the receipt can be lined up.
-                    Spacer()
-                } else {
+                if showLines {
                     LinesPanel(lines: lines, result: result, glossary: settings.glossary, held: held,
                                machineTranslations: machineTranslations)
                         .background {
@@ -52,36 +53,17 @@ struct ContentView: View {
                                 LineTranslationRunner(lines: unknownLines(lines), results: $machineTranslations)
                             }
                         }
-                }
-                HStack(spacing: 10) {
-                    CategoryLabel(categories: result?.isReceipt == true ? result?.categories : nil)
+                } else {
+                    // Leave the middle clear so the receipt stays visible.
                     Spacer()
-                    RoundButton(systemImage: "graduationcap", label: "Quiz", tint: .purple) {
-                        showingQuiz = true
-                    }
-                    RoundButton(systemImage: "gearshape", label: "Settings") {
-                        showingSettings = true
-                    }
-                    if reader.hasTorch || Self.demo != nil {
-                        RoundButton(systemImage: reader.torchOn ? "lightbulb.fill" : "lightbulb",
-                                    label: reader.torchOn ? "Turn light off" : "Turn light on",
-                                    tint: reader.torchOn ? .orange : .primary,
-                                    fill: reader.torchOn ? Color.orange.opacity(0.2) : Color(.systemBackground)) {
-                            reader.toggleTorch()
-                        }
-                    }
-                    if held {
-                        RoundButton(systemImage: "xmark", label: "Release and scan again",
-                                    tint: .red, fill: Color.red.opacity(0.12)) {
-                            release()
-                        }
-                    } else {
-                        RoundButton(systemImage: "pause.fill", label: "Freeze") {
-                            hold(lines)
-                        }
-                        .disabled(lines.isEmpty)
-                    }
                 }
+                if readingPhoto {
+                    Label("Reading the photo…", systemImage: "camera")
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 8)
+                        .background(.regularMaterial, in: Capsule())
+                }
+                bottomBar(lines: lines, held: held, canShowLines: !lines.isEmpty && !isDark)
                 if !reader.japaneseSupported {
                     Text("Japanese reading is not supported on this phone")
                         .font(.footnote.bold())
@@ -90,31 +72,80 @@ struct ContentView: View {
             }
             .padding(12)
         }
-        .sheet(isPresented: $showingSettings) {
-            SettingsView()
-        }
-        // The quiz is its own full screen, so it never covers the scan banner.
-        .fullScreenCover(isPresented: $showingQuiz) {
-            QuizView()
-        }
-        .onChange(of: showingSettings || showingQuiz) { away in
-            // No reading behind Settings or the quiz; carry on afterwards unless a receipt is held.
-            reader.setPaused(away || heldLines != nil)
-            if !away { tracker.reset() }
+        .alert("The photo could not be read", isPresented: $photoFailed) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Hold the receipt flat and fill the screen with it, then try again.")
         }
         .onAppear {
             reader.start()
             if let demo = Self.demo, demo.held { heldLines = demo.lines }
         }
+        .onDisappear { reader.stop() }
         .onChange(of: scenePhase) { phase in
             if phase == .active { reader.start() } else { reader.stop() }
         }
         .onChange(of: reader.lines) { newLines in
-            guard heldLines == nil else { return }
+            guard heldLines == nil, !readingPhoto else { return }
             let isReceipt = readReceipt(lines: newLines, rules: settings.rules, currentYear: Self.currentYear).isReceipt
             if tracker.update(lines: newLines, isReceipt: isReceipt, at: Date()) {
                 hold(newLines)
                 UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            }
+        }
+    }
+
+    private func bottomBar(lines: [String], held: Bool, canShowLines: Bool) -> some View {
+        HStack(spacing: 10) {
+            RoundButton(systemImage: "house", label: "Main menu") { dismiss() }
+            Spacer()
+            if canShowLines && !settings.settings.showAllLines {
+                Button {
+                    showLinesThisScan.toggle()
+                } label: {
+                    Label(showLinesThisScan ? "Hide lines" : "Show all lines",
+                          systemImage: showLinesThisScan ? "chevron.up" : "chevron.down")
+                        .font(.subheadline.bold())
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 10)
+                        .background(Color(.systemBackground), in: Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+            Spacer()
+            if reader.hasTorch || Self.demo != nil {
+                RoundButton(systemImage: reader.torchOn ? "lightbulb.fill" : "lightbulb",
+                            label: reader.torchOn ? "Turn light off" : "Turn light on",
+                            tint: reader.torchOn ? .orange : .primary,
+                            fill: reader.torchOn ? Color.orange.opacity(0.2) : Color(.systemBackground)) {
+                    reader.toggleTorch()
+                }
+            }
+            if held {
+                RoundButton(systemImage: "xmark", label: "Release and scan again",
+                            tint: .red, fill: Color.red.opacity(0.12)) {
+                    release()
+                }
+            } else {
+                // A still photo reads far better than video in low light.
+                RoundButton(systemImage: "camera.fill", label: "Take photo and read it") {
+                    takePhoto()
+                }
+                .disabled(readingPhoto || reader.cameraState != .running)
+            }
+        }
+    }
+
+    private func takePhoto() {
+        readingPhoto = true
+        reader.setPaused(true)
+        reader.takePhoto { photoLines in
+            readingPhoto = false
+            if photoLines.isEmpty {
+                reader.setPaused(false)
+                photoFailed = true
+            } else {
+                hold(photoLines)
             }
         }
     }
@@ -134,6 +165,7 @@ struct ContentView: View {
 
     private func release() {
         machineTranslations = [:]
+        showLinesThisScan = false
         heldLines = nil
         tracker.reset()
         reader.setPaused(false)

@@ -32,6 +32,16 @@ struct SettingsView: View {
                 if #available(iOS 18.0, *) {
                     AppleTranslationSection()
                 }
+                Section {
+                    Toggle("Always show all receipt lines", isOn: Binding(
+                        get: { store.settings.showAllLines },
+                        set: { on in store.update { $0.showAllLines = on } }
+                    ))
+                } header: {
+                    Text("Scan screen")
+                } footer: {
+                    Text("Off: the scan screen shows only the banner and the summary, so you can see the receipt. Tap “Show all lines” on a scan to see them once.")
+                }
                 wordsSection
                 nicknamesSection
                 Section {
@@ -372,7 +382,7 @@ private struct GlossaryPicker: View {
 
 // MARK: - Card nickname editor
 
-private struct NicknameEditor: View {
+struct NicknameEditor: View {
     @State var nickname: CardNickname
     let brands: [String]
     let onSave: (CardNickname) -> Void

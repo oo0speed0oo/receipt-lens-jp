@@ -96,3 +96,43 @@ struct AppleTranslationSection: View {
         status = await LanguageAvailability().status(from: japanese, to: english)
     }
 }
+
+/// Main-menu setup step 2: download Japanese to English for full-sentence translation.
+@available(iOS 18.0, *)
+struct TranslationSetupRow: View {
+    @State private var status: LanguageAvailability.Status?
+    @State private var configuration: TranslationSession.Configuration?
+
+    var body: some View {
+        Button {
+            guard status == .supported else { return }
+            if configuration == nil {
+                configuration = .init(source: japanese, target: english)
+            } else {
+                configuration?.invalidate()
+            }
+        } label: {
+            setupRow(number: 2, title: "Download Japanese translation", detail: detail, done: status == .installed)
+        }
+        .disabled(status != .supported)
+        .task { await refresh() }
+        .translationTask(configuration) { session in
+            // Shows Apple's download sheet if the language is not on the phone yet.
+            try? await session.prepareTranslation()
+            await refresh()
+        }
+    }
+
+    private var detail: String {
+        switch status {
+        case .installed: "Ready. Lines the dictionary does not know are translated on this iPhone."
+        case .supported: "Tap to download (once). Then translation works on this iPhone."
+        case .unsupported: "Not available on this iPhone. The app works without it."
+        default: "Checking…"
+        }
+    }
+
+    private func refresh() async {
+        status = await LanguageAvailability().status(from: japanese, to: english)
+    }
+}
