@@ -11,6 +11,8 @@ import SwiftUI
 
 struct ContentView: View {
     @StateObject private var reader = TextReader()
+    @EnvironmentObject private var settings: SettingsStore
+    @State private var showingSettings = false
     @Environment(\.scenePhase) private var scenePhase
 
     /// Locked on a receipt until the user taps X. The lines stay in memory only.
@@ -20,7 +22,8 @@ struct ContentView: View {
     var body: some View {
         let lines = heldLines ?? Self.demo?.lines ?? reader.lines
         let held = heldLines != nil
-        let result = lines.isEmpty ? nil : readReceipt(lines: lines, rules: AppConfig.rules, currentYear: Self.currentYear)
+        let result = lines.isEmpty ? nil : readReceipt(lines: lines, rules: settings.rules, currentYear: Self.currentYear)
+        let nickname = result.flatMap { cardNickname(for: $0.payment, lines: lines, nicknames: settings.settings.cardNicknames) }
         // Only blame the light when nothing clear was read.
         let isDark = !held && (Self.demo?.dark ?? reader.isDark) && !(result?.isReceipt ?? false)
 
@@ -31,16 +34,19 @@ struct ContentView: View {
                 Color.black.ignoresSafeArea()
             }
             VStack(spacing: 10) {
-                BannerView(result: result, isDark: isDark)
+                BannerView(result: result, isDark: isDark, cardNickname: nickname?.nickname)
                 if lines.isEmpty || isDark {
                     // Leave the middle clear so the receipt can be lined up.
                     Spacer()
                 } else {
-                    LinesPanel(lines: lines, result: result, held: held)
+                    LinesPanel(lines: lines, result: result, glossary: settings.glossary, held: held)
                 }
                 HStack(spacing: 10) {
                     CategoryLabel(categories: result?.isReceipt == true ? result?.categories : nil)
                     Spacer()
+                    RoundButton(systemImage: "gearshape", label: "Settings") {
+                        showingSettings = true
+                    }
                     if reader.hasTorch || Self.demo != nil {
                         RoundButton(systemImage: reader.torchOn ? "lightbulb.fill" : "lightbulb",
                                     label: reader.torchOn ? "Turn light off" : "Turn light on",
@@ -69,6 +75,14 @@ struct ContentView: View {
             }
             .padding(12)
         }
+        .sheet(isPresented: $showingSettings) {
+            SettingsView()
+        }
+        .onChange(of: showingSettings) { showing in
+            // No reading behind the settings sheet; carry on afterwards unless a receipt is held.
+            reader.setPaused(showing || heldLines != nil)
+            if !showing { tracker.reset() }
+        }
         .onAppear {
             reader.start()
             if let demo = Self.demo, demo.held { heldLines = demo.lines }
@@ -78,7 +92,7 @@ struct ContentView: View {
         }
         .onChange(of: reader.lines) { newLines in
             guard heldLines == nil else { return }
-            let isReceipt = readReceipt(lines: newLines, rules: AppConfig.rules, currentYear: Self.currentYear).isReceipt
+            let isReceipt = readReceipt(lines: newLines, rules: settings.rules, currentYear: Self.currentYear).isReceipt
             if tracker.update(lines: newLines, isReceipt: isReceipt, at: Date()) {
                 hold(newLines)
                 UIImpactFeedbackGenerator(style: .light).impactOccurred()
@@ -103,7 +117,7 @@ struct ContentView: View {
     private static let demo: (lines: [String], held: Bool, dark: Bool)? = {
         #if DEBUG
         switch UserDefaults.standard.string(forKey: "demo") {
-        case "card": return (["JR東日本", "2026年10月3日 09:12", "乗車券 ¥1,980", "合計 ¥1,980", "クレジット VISA", "承認番号 004512"], true, false)
+        case "card": return (["JR東日本", "2026年10月3日 09:12", "乗車券 ¥1,980", "合計 ¥1,980", "クレジット VISA", "************1234", "承認番号 004512"], true, false)
         case "cash": return (["ランチ", "2026年10月5日 12:30", "弁当 ¥650", "ノート ¥220", "合計 ¥870", "現金 ¥1,000", "お釣り ¥130"], true, false)
         case "unclear": return (["領収書", "26/10/06", "合計 ¥500", "カード"], false, false)
         case "menu": return (["メニュー", "ラーメン 900"], false, false)
@@ -144,4 +158,5 @@ struct ContentView: View {
 
 #Preview {
     ContentView()
+        .environmentObject(SettingsStore())
 }

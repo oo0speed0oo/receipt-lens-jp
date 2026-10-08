@@ -9,9 +9,12 @@ import SwiftUI
 
 @main
 struct ReceiptLensApp: App {
+    @StateObject private var settings = SettingsStore()
+
     var body: some Scene {
         WindowGroup {
             ContentView()
+                .environmentObject(settings)
         }
     }
 }

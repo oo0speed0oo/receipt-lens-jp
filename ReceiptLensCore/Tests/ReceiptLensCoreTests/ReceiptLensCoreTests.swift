@@ -307,3 +307,71 @@ private func feed(_ readings: [(lines: [String], isReceipt: Bool, at: Double)]) 
     let held = feed((0..<10).map { (["メニュー"], false, Double($0)) })
     #expect(!held.contains(true))
 }
+
+// MARK: - Owner's settings
+
+@Test func addedWordChangesTheResult() {
+    // The Step 6 "done when": a new word changes the next scan.
+    let lines = ["ゆうちょ払い", "合計 ¥500"]
+    #expect(readPayment(lines: lines, rules: rules).banner == .yellow)
+    var settings = UserSettings()
+    settings.words = [WordRule(text: "ゆうちょ払い", payment: .other)]
+    let edited = applying(settings, to: rules, glossary: glossary)
+    #expect(readPayment(lines: lines, rules: edited.rules).banner == .green)
+}
+
+@Test func addedWordCanSetCategoryAndEnglish() {
+    var settings = UserSettings()
+    settings.words = [WordRule(text: "ラーメン", categoryID: "food", english: "Ramen")]
+    let edited = applying(settings, to: rules, glossary: glossary)
+    #expect(readCategories(lines: ["ラーメン 900"], rules: edited.rules).found.map(\.id) == ["food"])
+    #expect(translateLine("ラーメン 900", glossary: edited.glossary).english == "Ramen 900")
+}
+
+@Test func turnedOffWordIsIgnored() {
+    #expect(readCategories(lines: ["渋谷駅前店"], rules: rules).found.map(\.id) == ["transportation"])
+    var settings = UserSettings()
+    settings.disabledDefaults = [WordKey.category("transportation", "駅")]
+    let edited = applying(settings, to: rules, glossary: glossary)
+    #expect(readCategories(lines: ["渋谷駅前店"], rules: edited.rules).found.isEmpty)
+}
+
+@Test func settingsRoundTripAsJSON() throws {
+    var settings = UserSettings()
+    settings.words = [WordRule(text: "ゆうちょ", payment: .other, strong: false)]
+    settings.disabledDefaults = ["category.transportation:駅"]
+    settings.cardNicknames = [CardNickname(brand: "VISA", last4: "1234", nickname: "School Visa")]
+    #expect(try UserSettings.load(from: settings.encoded()) == settings)
+}
+
+@Test func importRejectsMoreThanFourDigits() {
+    let json = #"{"cardNicknames":[{"id":"6F9619FF-8B86-D011-B42D-00C04FC964FF","brand":"VISA","last4":"4111111111111111","nickname":"x"}]}"#
+    #expect(throws: (any Error).self) { try UserSettings.load(from: Data(json.utf8)) }
+}
+
+@Test func emptyFileImportsAsNoEdits() throws {
+    #expect(try UserSettings.load(from: Data("{}".utf8)) == UserSettings())
+}
+
+@Test func findsMaskedLastFourDigits() {
+    #expect(printedCardLast4(lines: ["カード番号 ************1234"]) == ["1234"])
+    #expect(printedCardLast4(lines: ["XXXX-XXXX-XXXX-5678"]) == ["5678"])
+    #expect(printedCardLast4(lines: ["＊＊＊＊ ９９９９"]) == ["9999"])
+    #expect(printedCardLast4(lines: ["TEL 03-1234-5678", "承認番号 123456"]).isEmpty)
+}
+
+@Test func nicknameMatchesBrandAndDigits() {
+    let lines = ["クレジット VISA", "承認番号 0001", "************1234"]
+    let payment = readPayment(lines: lines, rules: rules)
+    let nicknames = [
+        CardNickname(brand: "JCB", last4: "1234", nickname: "Wrong brand"),
+        CardNickname(brand: "VISA", last4: "1234", nickname: "School Visa"),
+    ]
+    #expect(cardNickname(for: payment, lines: lines, nicknames: nicknames)?.nickname == "School Visa")
+}
+
+@Test func noNicknameForCash() {
+    let lines = ["現金", "お釣り", "************1234"]
+    let payment = readPayment(lines: lines, rules: rules)
+    #expect(cardNickname(for: payment, lines: lines, nicknames: [CardNickname(brand: nil, last4: "1234", nickname: "x")]) == nil)
+}

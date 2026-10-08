@@ -47,6 +47,8 @@ struct BannerView: View {
     let result: ReceiptResult?
     /// The picture is too dark and nothing clear was read: say so instead of guessing.
     var isDark = false
+    /// The owner's name for the card, when its last 4 digits are printed.
+    var cardNickname: String?
 
     private var banner: Banner? { isDark ? .yellow : result?.banner }
 
@@ -87,7 +89,10 @@ struct BannerView: View {
         guard let result else { return "Hold steady" }
         let payment = result.payment
         switch result.banner {
-        case .blue: return payment.cardBrand ?? "Card brand not printed"
+        case .blue:
+            // "VISA - School Visa", as in the demo GIF.
+            let parts = [payment.cardBrand, cardNickname].compactMap { $0 }
+            return parts.isEmpty ? "Card brand not printed" : parts.joined(separator: " - ")
         case .red: return "No card info"
         case .green: return payment.signals[.other]?.joined(separator: ", ") ?? ""
         case .yellow: return payment.scores.isEmpty ? "No payment words found" : "Payment is not clear"
@@ -101,6 +106,7 @@ struct BannerView: View {
 struct LinesPanel: View {
     let lines: [String]
     let result: ReceiptResult?
+    let glossary: Glossary
     /// Locked on a receipt: blue border, as in the demo GIF.
     var held = false
 
@@ -110,9 +116,9 @@ struct LinesPanel: View {
             VStack(alignment: .leading, spacing: 10) {
                 ForEach(Array(lines.enumerated()), id: \.offset) { index, line in
                     if index == result?.date.best?.lineIndex, let found = result?.date {
-                        DateRow(line: line, found: found, color: style.text)
+                        DateRow(line: line, found: found, glossary: glossary, color: style.text)
                     } else {
-                        LineRow(translation: translateLine(line, glossary: AppConfig.glossary), color: style.text)
+                        LineRow(translation: translateLine(line, glossary: glossary), color: style.text)
                     }
                 }
             }
@@ -179,13 +185,14 @@ private struct LineRow: View {
 private struct DateRow: View {
     let line: String
     let found: DateResult
+    let glossary: Glossary
     let color: Color
 
     var body: some View {
         if let best = found.best {
             let normalized = normalize(line) as NSString
             let rest = normalized.replacingCharacters(in: best.range, with: " ")
-            let restEnglish = translateLine(rest, glossary: AppConfig.glossary).english
+            let restEnglish = translateLine(rest, glossary: glossary).english
             VStack(alignment: .leading, spacing: 1) {
                 Text(normalized as String)
                     .font(.caption)
