@@ -1,0 +1,21 @@
+.DS_Store
+xcuserdata/
+*.xcuserstate
+DerivedData/
+.build/
+.swiftpm/
+*.ipa
+*.xcarchive
+*.dSYM.zip
+
+# Signing and Apple account details
+*.mobileprovision
+*.provisionprofile
+*.p12
+*.p8
+*.cer
+*.certSigningRequest
+.env
+
+# Real receipts hold private details: never commit them
+samples/
