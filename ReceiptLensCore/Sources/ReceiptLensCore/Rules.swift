@@ -1,0 +1,100 @@
+import Foundation
+
+/// The contents of config/rules.json. Fields the code does not use (notes, examples) are ignored.
+public struct Rules: Decodable, Sendable {
+    public var version: Int
+    public var minScore: Int
+    /// Cash and card need at least this many different keywords (CLAUDE.md rule 5).
+    public var minSignalsCashCard: Int
+    public var payment: [PaymentMethod: PaymentRule]
+    public var cardBrands: [String]
+    public var categories: [CategoryRule]
+    public var dates: DateRules
+
+    public static func load(from data: Data) throws -> Rules {
+        try JSONDecoder().decode(Rules.self, from: data)
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case version, minScore, minSignalsCashCard, payment, cardBrands, categories, dates
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        version = try container.decode(Int.self, forKey: .version)
+        minScore = try container.decode(Int.self, forKey: .minScore)
+        minSignalsCashCard = try container.decode(Int.self, forKey: .minSignalsCashCard)
+        cardBrands = try container.decode([String].self, forKey: .cardBrands)
+        categories = try container.decode([CategoryRule].self, forKey: .categories)
+        dates = try container.decode(DateRules.self, forKey: .dates)
+        // JSON object keys are strings ("cash", "card", "other"); unknown ones are an error so typos are caught.
+        let raw = try container.decode([String: PaymentRule].self, forKey: .payment)
+        var payment: [PaymentMethod: PaymentRule] = [:]
+        for (key, rule) in raw {
+            guard let method = PaymentMethod(rawValue: key) else {
+                throw DecodingError.dataCorruptedError(forKey: .payment, in: container,
+                                                       debugDescription: "Unknown payment method \"\(key)\"")
+            }
+            payment[method] = rule
+        }
+        self.payment = payment
+    }
+}
+
+public enum PaymentMethod: String, Sendable, CaseIterable {
+    case cash, card, other
+}
+
+public struct PaymentRule: Decodable, Sendable {
+    public var label: String
+    public var color: String
+    public var keywords: [Keyword]
+}
+
+public struct Keyword: Decodable, Sendable, Hashable {
+    public var text: String
+    public var weight: Int
+    public var wholeWord: Bool?
+}
+
+public struct CategoryRule: Decodable, Sendable, Hashable {
+    public var id: String
+    public var label: String
+    public var keywords: [String]
+    public var tip: String?
+}
+
+public struct DateRules: Decodable, Sendable {
+    public var eras: [Era]
+    public var patterns: [DatePattern]
+}
+
+public struct Era: Decodable, Sendable {
+    public var name: String
+    public var abbrev: String
+    public var addToYear: Int
+    /// First day of the era, "YYYY-MM-DD".
+    public var starts: String
+}
+
+public struct DatePattern: Decodable, Sendable {
+    public var id: String
+    public var regex: String
+    public var lowConfidence: Bool?
+}
+
+/// The contents of config/glossary.json.
+public struct Glossary: Decodable, Sendable {
+    public var version: Int
+    public var entries: [GlossaryEntry]
+
+    public static func load(from data: Data) throws -> Glossary {
+        try JSONDecoder().decode(Glossary.self, from: data)
+    }
+}
+
+public struct GlossaryEntry: Decodable, Sendable, Hashable {
+    public var jp: String
+    public var reading: String
+    public var en: String
+}

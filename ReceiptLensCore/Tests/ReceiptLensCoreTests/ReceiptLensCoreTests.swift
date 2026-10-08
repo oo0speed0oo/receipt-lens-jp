@@ -1,0 +1,228 @@
+import Foundation
+import Testing
+@testable import ReceiptLensCore
+
+/// Tests use the real files in config/, so a broken rules file fails here first.
+private let configFolder = URL(fileURLWithPath: #filePath)
+    .deletingLastPathComponent() // ReceiptLensCoreTests
+    .deletingLastPathComponent() // Tests
+    .deletingLastPathComponent() // ReceiptLensCore
+    .deletingLastPathComponent() // repo root
+    .appendingPathComponent("config")
+
+private let rules = try! Rules.load(from: Data(contentsOf: configFolder.appendingPathComponent("rules.json")))
+private let glossary = try! Glossary.load(from: Data(contentsOf: configFolder.appendingPathComponent("glossary.json")))
+private let thisYear = 2026
+
+private func date(_ lines: [String]) -> DateResult {
+    readDate(lines: lines, rules: rules, currentYear: thisYear)
+}
+
+// MARK: - Config files
+
+@Test func configFilesLoad() {
+    #expect(rules.minSignalsCashCard == 2)
+    #expect(Set(rules.payment.keys) == Set(PaymentMethod.allCases))
+    #expect(rules.dates.patterns.allSatisfy { (try? NSRegularExpression(pattern: $0.regex)) != nil })
+    #expect(glossary.entries.count >= 50)
+}
+
+// MARK: - Payment
+
+@Test func cashReceiptIsRed() {
+    let result = readPayment(lines: ["領収書", "合計 ¥1,200", "お預り ¥2,000", "お釣り ¥800"], rules: rules)
+    #expect(result.banner == .red)
+    #expect(result.method == .cash)
+}
+
+@Test func cardReceiptIsBlueWithBrand() {
+    let result = readPayment(lines: ["クレジット", "VISA", "承認番号 123456", "合計 ¥3,300"], rules: rules)
+    #expect(result.banner == .blue)
+    #expect(result.cardBrand == "VISA")
+}
+
+@Test func fullWidthLettersMatch() {
+    let result = readPayment(lines: ["クレジット ＶＩＳＡ"], rules: rules)
+    #expect(result.banner == .blue)
+    #expect(result.cardBrand == "VISA")
+}
+
+@Test func halfWidthKatakanaMatches() {
+    // ｸﾚｼﾞｯﾄ is half-width クレジット, common on older printers.
+    let result = readPayment(lines: ["ｸﾚｼﾞｯﾄ", "JCB"], rules: rules)
+    #expect(result.banner == .blue)
+}
+
+@Test func oneCardWordAloneIsYellow() {
+    // クレジットカード contains クレジット and カード but is one signal, and blue needs two.
+    let result = readPayment(lines: ["クレジットカード"], rules: rules)
+    #expect(result.banner == .yellow)
+    #expect(result.signals[.card] == ["クレジットカード"])
+}
+
+@Test func oneCashWordAloneIsYellow() {
+    #expect(readPayment(lines: ["現金 ¥500"], rules: rules).banner == .yellow)
+}
+
+@Test func sameWordTwiceIsStillOneSignal() {
+    #expect(readPayment(lines: ["現金", "現金"], rules: rules).banner == .yellow)
+}
+
+@Test func conflictingCashAndCardIsYellow() {
+    let result = readPayment(lines: ["現金", "お釣り", "クレジット", "VISA"], rules: rules)
+    #expect(result.banner == .yellow)
+    #expect(result.method == nil)
+}
+
+@Test func payPayIsGreen() {
+    #expect(readPayment(lines: ["PayPay ¥980"], rules: rules).banner == .green)
+}
+
+@Test func suicaIsGreen() {
+    #expect(readPayment(lines: ["交通系IC", "残高 ¥1,234"], rules: rules).banner == .green)
+}
+
+@Test func nothingFoundIsYellow() {
+    #expect(readPayment(lines: ["合計 ¥500"], rules: rules).banner == .yellow)
+}
+
+@Test func wholeWordDoesNotMatchInsideOtherWords() {
+    // "iD" must not match inside "Paid"; "VISA" must not match inside "ADVISAR".
+    let result = readPayment(lines: ["Paid", "ADVISAR"], rules: rules)
+    #expect(result.scores[.other] == nil)
+    #expect(result.scores[.card] == nil)
+}
+
+@Test func wholeWordMatchesNextToJapanese() {
+    // Japanese has no spaces, so VISA right before 決済 still counts.
+    let result = readPayment(lines: ["VISA決済", "承認番号 0001"], rules: rules)
+    #expect(result.banner == .blue)
+}
+
+// MARK: - Dates
+
+@Test func westernKanjiDate() {
+    #expect(date(["2026年10月3日"]).best?.date == ReceiptDate(year: 2026, month: 10, day: 3))
+}
+
+@Test func reiwaEraDate() {
+    let result = date(["令和8年10月3日"])
+    #expect(result.best?.date == ReceiptDate(year: 2026, month: 10, day: 3))
+    #expect(result.confidence == .high)
+}
+
+@Test func reiwaFirstYear() {
+    #expect(date(["令和元年5月1日"]).best?.date == ReceiptDate(year: 2019, month: 5, day: 1))
+}
+
+@Test func heiseiEraDate() {
+    #expect(date(["平成30年4月1日"]).best?.date == ReceiptDate(year: 2018, month: 4, day: 1))
+}
+
+@Test func dateBeforeEraStartIsIgnored() {
+    // Reiwa began 2019-05-01, so 令和元年4月1日 does not exist.
+    #expect(date(["令和元年4月1日"]).best == nil)
+}
+
+@Test func eraLetterDateIsOneDateNotTwo() {
+    let result = date(["R08.10.03"])
+    #expect(result.best?.date == ReceiptDate(year: 2026, month: 10, day: 3))
+    #expect(result.candidates.count == 1)
+    #expect(result.confidence == .high)
+}
+
+@Test func slashDateIsOneDateNotTwo() {
+    let result = date(["2026/10/03 12:30"])
+    #expect(result.candidates.count == 1)
+    #expect(result.best?.patternID == "western_separated")
+}
+
+@Test func fullWidthDigits() {
+    #expect(date(["２０２６年１０月３日"]).best?.date == ReceiptDate(year: 2026, month: 10, day: 3))
+}
+
+@Test func impossibleDateIsIgnored() {
+    #expect(date(["2026/02/30"]).best == nil)
+}
+
+@Test func yearTooFarAheadIsIgnored() {
+    #expect(date(["2099/01/01"]).best == nil)
+}
+
+@Test func shortYearIsLowConfidence() {
+    let result = date(["26/10/03"])
+    #expect(result.best?.date == ReceiptDate(year: 2026, month: 10, day: 3))
+    #expect(result.confidence == .low)
+}
+
+@Test func sameDatePrintedTwiceIsHighConfidence() {
+    let result = date(["2026年10月3日", "令和8年10月3日"])
+    #expect(result.confidence == .high)
+}
+
+@Test func dateNextToTimeWins() {
+    let result = date(["有効期限 2027/01/31", "2026/10/03 14:05"])
+    #expect(result.best?.date == ReceiptDate(year: 2026, month: 10, day: 3))
+    #expect(result.confidence == .high)
+}
+
+@Test func twoDatesWithoutTimeIsTopButLowConfidence() {
+    let result = date(["2026/10/03", "2026/09/30"])
+    #expect(result.best?.date == ReceiptDate(year: 2026, month: 10, day: 3))
+    #expect(result.confidence == .low)
+}
+
+@Test func priceIsNotADate() {
+    #expect(date(["合計 ¥1,200", "TEL 03-1234-5678"]).best == nil)
+}
+
+// MARK: - Categories
+
+@Test func singleCategory() {
+    let result = readCategories(lines: ["タクシー料金"], rules: rules)
+    #expect(result.found.map(\.id) == ["transportation"])
+    #expect(!result.isMixed)
+}
+
+@Test func twoCategoriesIsMixed() {
+    let result = readCategories(lines: ["弁当 ¥500", "ノート ¥200"], rules: rules)
+    #expect(Set(result.found.map(\.id)) == ["food", "supplies"])
+    #expect(result.isMixed)
+}
+
+@Test func noCategory() {
+    #expect(readCategories(lines: ["合計 ¥500"], rules: rules).found.isEmpty)
+}
+
+// MARK: - Glossary
+
+@Test func glossaryFindsWords() {
+    let matches = glossaryMatches(in: "合計 ¥1,200 (税込)", glossary: glossary)
+    #expect(matches.map(\.entry.en) == ["Total", "Tax included"])
+}
+
+@Test func glossaryPrefersLongestWord() {
+    // お支払方法 contains 支払; only the longer entry should show.
+    let matches = glossaryMatches(in: "お支払方法", glossary: glossary)
+    #expect(matches.map(\.entry.jp) == ["お支払方法"])
+}
+
+// MARK: - Whole receipt
+
+@Test func fullCashReceipt() {
+    let lines = [
+        "ファミリーマート",
+        "領収書",
+        "2026年10月3日(土) 12:30",
+        "おにぎり ¥150",
+        "ノート ¥200",
+        "合計 ¥350",
+        "お預り ¥1,000",
+        "お釣り ¥650",
+    ]
+    let result = readReceipt(lines: lines, rules: rules, currentYear: thisYear)
+    #expect(result.payment.banner == .red)
+    #expect(result.date.best?.date == ReceiptDate(year: 2026, month: 10, day: 3))
+    #expect(result.date.best?.lineIndex == 2)
+    #expect(result.categories.isMixed)
+}
