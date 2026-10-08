@@ -430,3 +430,14 @@ private func feed(_ readings: [(lines: [String], isReceipt: Bool, at: Double)]) 
         #expect(tip.lastChecked.wholeMatch(of: /\d{4}-\d{2}-\d{2}/) != nil, "\(category.id) tip has no last-checked date")
     }
 }
+
+// MARK: - Joining pieces into lines
+
+@Test func piecesAtTheSameHeightBecomeOneLine() {
+    let pieces = [
+        TextPiece(box: CGRect(x: 0.6, y: 0.70, width: 0.2, height: 0.04), text: "¥650"),
+        TextPiece(box: CGRect(x: 0.1, y: 0.80, width: 0.3, height: 0.04), text: "領収書"),
+        TextPiece(box: CGRect(x: 0.1, y: 0.705, width: 0.2, height: 0.04), text: "弁当"),
+    ]
+    #expect(joinIntoRows(pieces) == ["領収書", "弁当  ¥650"])
+}

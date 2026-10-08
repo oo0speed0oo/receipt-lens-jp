@@ -9,9 +9,12 @@ let package = Package(
     platforms: [.iOS(.v16), .macOS(.v13)],
     products: [
         .library(name: "ReceiptLensCore", targets: ["ReceiptLensCore"]),
+        // Mac-only tool that checks the rules against the photos in samples/ (Step 9).
+        .executable(name: "receipt-check", targets: ["ReceiptCheck"]),
     ],
     targets: [
         .target(name: "ReceiptLensCore"),
+        .executableTarget(name: "ReceiptCheck", dependencies: ["ReceiptLensCore"]),
         .testTarget(name: "ReceiptLensCoreTests", dependencies: ["ReceiptLensCore"]),
     ]
 )

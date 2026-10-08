@@ -9,6 +9,7 @@
 
 import AVFoundation
 import Combine
+import ReceiptLensCore
 import Vision
 
 /// What the screen shows: the camera state and the latest lines read.
@@ -154,7 +155,10 @@ nonisolated final class FrameReader: NSObject, AVCaptureVideoDataOutputSampleBuf
         let handler = VNImageRequestHandler(cvPixelBuffer: pixelBuffer, orientation: .right)
         let isDark = Self.averageBrightness(of: pixelBuffer) < darkThreshold
         guard (try? handler.perform([request])) != nil else { return }
-        onLines?(Self.rows(from: request.results ?? []), isDark)
+        let pieces = (request.results ?? []).compactMap { observation in
+            observation.topCandidates(1).first.map { TextPiece(box: observation.boundingBox, text: $0.string) }
+        }
+        onLines?(joinIntoRows(pieces), isDark)
     }
 
     /// Samples the brightness (luma) plane on a coarse grid. Nothing is kept.
@@ -177,28 +181,5 @@ nonisolated final class FrameReader: NSObject, AVCaptureVideoDataOutputSampleBuf
             }
         }
         return count == 0 ? 255 : Double(total) / Double(count)
-    }
-
-    /// Joins pieces of text that sit at the same height (an item and its price) into one line,
-    /// and orders the lines from the top of the receipt down.
-    static func rows(from observations: [VNRecognizedTextObservation]) -> [String] {
-        let pieces = observations.compactMap { observation -> (box: CGRect, text: String)? in
-            guard let text = observation.topCandidates(1).first?.string else { return nil }
-            return (observation.boundingBox, text)
-        }
-        // Vision boxes start at the bottom left, so a larger midY is higher on the receipt.
-        let sorted = pieces.sorted { $0.box.midY > $1.box.midY }
-
-        var rows: [[(box: CGRect, text: String)]] = []
-        for piece in sorted {
-            if let last = rows.last?.first, abs(last.box.midY - piece.box.midY) < min(last.box.height, piece.box.height) / 2 {
-                rows[rows.count - 1].append(piece)
-            } else {
-                rows.append([piece])
-            }
-        }
-        return rows.map { row in
-            row.sorted { $0.box.minX < $1.box.minX }.map(\.text).joined(separator: "  ")
-        }
     }
 }
