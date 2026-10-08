@@ -1,0 +1,2 @@
+// Copy this file to Signing.local.xcconfig (git-ignored) and put your Apple team ID here.
+DEVELOPMENT_TEAM = YOUR_TEAM_ID

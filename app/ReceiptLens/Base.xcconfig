@@ -1,0 +1,5 @@
+// Shared build settings for ReceiptLens.
+// The Apple team ID lives in Signing.local.xcconfig, which is git-ignored
+// (CLAUDE.md: never commit Apple team details). Copy
+// Signing.local.example.xcconfig to Signing.local.xcconfig and fill it in.
+#include? "Signing.local.xcconfig"

@@ -19,3 +19,6 @@ DerivedData/
 
 # Real receipts hold private details: never commit them
 samples/
+
+# Apple team ID (see app/ReceiptLens/Base.xcconfig)
+Signing.local.xcconfig
