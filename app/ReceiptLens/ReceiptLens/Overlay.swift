@@ -122,7 +122,17 @@ struct LinesPanel: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
                 ForEach(Array(lines.enumerated()), id: \.offset) { index, line in
-                    if index == result?.date.best?.lineIndex, let found = result?.date {
+                    if let store = result?.store, store.confident, index == store.lineIndex {
+                        // The shop's name, as printed: not put through the glossary.
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(store.name)
+                                .font(.headline)
+                                .foregroundStyle(style.text)
+                            if let romaji = store.romaji {
+                                Text(romaji).font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                    } else if index == result?.date.best?.lineIndex, let found = result?.date {
                         DateRow(line: line, found: found, glossary: glossary, color: style.text)
                     } else {
                         let translation = translateLine(line, glossary: glossary)
@@ -412,5 +422,122 @@ struct TipSheet: View {
         guard parts.count == 3, (1...12).contains(parts[1]) else { return isoDate }
         let months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
         return "\(months[parts[1] - 1]) \(parts[2]), \(parts[0])"
+    }
+}
+
+// MARK: - Summary card
+
+/// The four answers at a glance, under the banner: company, date and time, what it is, how it was paid.
+struct SummaryCard: View {
+    let result: ReceiptResult
+    var cardNickname: String?
+    @State private var showingTips = false
+
+    var body: some View {
+        let style = BannerStyle.of(result.banner)
+        VStack(spacing: 0) {
+            row("Company") {
+                if let store = result.store {
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(store.name)
+                            if let romaji = store.romaji {
+                                Text(romaji).font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                        if !store.confident { checkTag }
+                    }
+                } else {
+                    missing("Not found")
+                }
+            }
+            Divider()
+            row("Date") {
+                if let best = result.date.best {
+                    HStack(spacing: 6) {
+                        Text([DateRow.format(best.date), best.time].compactMap { $0 }.joined(separator: "  "))
+                            .foregroundStyle(.black)
+                            .padding(.horizontal, 4)
+                            .background(dateHighlight, in: RoundedRectangle(cornerRadius: 4))
+                        if result.date.confidence == .low { checkTag }
+                    }
+                } else {
+                    missing("Not found")
+                }
+            }
+            Divider()
+            row("What it is") {
+                let found = result.categories.found
+                if found.isEmpty {
+                    missing("Not sure")
+                } else {
+                    Button { showingTips = true } label: {
+                        HStack(spacing: 6) {
+                            Text((result.categories.isMixed ? "Mixed: " : "") + found.map(\.label).joined(separator: " + "))
+                                .multilineTextAlignment(.leading)
+                            if found.contains(where: { $0.tip != nil }) {
+                                Image(systemName: "lightbulb.max").foregroundStyle(.orange)
+                            }
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .sheet(isPresented: $showingTips) {
+                        TipSheet(categories: found.filter { $0.tip != nil })
+                            .presentationDetents([.medium, .large])
+                    }
+                }
+            }
+            Divider()
+            row(result.payment.method == .card ? "Card" : "Paid with") { paidWith }
+        }
+        .font(.subheadline)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 4)
+        .background(Color(.systemBackground), in: RoundedRectangle(cornerRadius: 10))
+        .overlay(RoundedRectangle(cornerRadius: 10).stroke(style.border, lineWidth: 1))
+    }
+
+    @ViewBuilder
+    private var paidWith: some View {
+        let payment = result.payment
+        switch payment.method {
+        case .card:
+            let parts = [payment.cardBrand, cardNickname].compactMap { $0 }
+            if parts.isEmpty { missing("Card, brand not printed") } else { Text(parts.joined(separator: " – ")) }
+        case .cash:
+            Text("Cash")
+        case .other:
+            Text(payment.signals[.other]?.joined(separator: ", ") ?? "Other payment")
+        case nil:
+            HStack(spacing: 6) {
+                missing("Not clear")
+                checkTag
+            }
+        }
+    }
+
+    private func row<Content: View>(_ label: String, @ViewBuilder content: () -> Content) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Text(label)
+                .font(.caption.bold())
+                .foregroundStyle(.secondary)
+                .frame(width: 78, alignment: .leading)
+            content()
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.vertical, 7)
+    }
+
+    private func missing(_ text: String) -> some View {
+        Text(text).foregroundStyle(.secondary)
+    }
+
+    private var checkTag: some View {
+        Text("Check")
+            .font(.caption.bold())
+            .foregroundStyle(BannerStyle.of(.yellow).text)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 1)
+            .background(BannerStyle.of(.yellow).fill, in: Capsule())
     }
 }

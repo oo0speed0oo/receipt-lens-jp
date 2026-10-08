@@ -38,6 +38,9 @@ struct ContentView: View {
             }
             VStack(spacing: 10) {
                 BannerView(result: result, isDark: isDark, cardNickname: nickname?.nickname)
+                if let result, result.isReceipt, !isDark {
+                    SummaryCard(result: result, cardNickname: nickname?.nickname)
+                }
                 if lines.isEmpty || isDark {
                     // Leave the middle clear so the receipt can be lined up.
                     Spacer()
@@ -142,7 +145,7 @@ struct ContentView: View {
         #if DEBUG
         switch UserDefaults.standard.string(forKey: "demo") {
         case "card": return (["JR東日本", "2026年10月3日 09:12", "乗車券 ¥1,980", "合計 ¥1,980", "クレジット VISA", "************1234", "承認番号 004512"], true, false)
-        case "cash": return (["ランチ", "2026年10月5日 12:30", "弁当 ¥650", "ノート ¥220", "合計 ¥870", "現金 ¥1,000", "お釣り ¥130"], true, false)
+        case "cash": return (["ローソン 渋谷駅前店", "2026年10月5日 12:30", "弁当 ¥650", "ノート ¥220", "合計 ¥870", "現金 ¥1,000", "お釣り ¥130"], true, false)
         case "unclear": return (["領収書", "26/10/06", "合計 ¥500", "カード"], false, false)
         case "menu": return (["メニュー", "ラーメン 900"], false, false)
         case "dark": return (["..."], false, true)

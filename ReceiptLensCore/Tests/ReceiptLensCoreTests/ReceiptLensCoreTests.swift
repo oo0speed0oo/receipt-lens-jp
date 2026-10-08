@@ -441,3 +441,56 @@ private func feed(_ readings: [(lines: [String], isReceipt: Bool, at: Double)]) 
     ]
     #expect(joinIntoRows(pieces) == ["領収書", "弁当  ¥650"])
 }
+
+// MARK: - Summary card: company name and time
+
+private func store(_ lines: [String]) -> StoreName? {
+    readReceipt(lines: lines, rules: rules, currentYear: thisYear).store
+}
+
+@Test func storeWithMarkerIsConfident() {
+    let found = store(["ローソン 渋谷駅前店", "2026年10月3日 12:30", "合計 ¥500"])
+    #expect(found?.name == "ローソン 渋谷駅前店")
+    #expect(found?.confident == true)
+}
+
+@Test func customerNameWithSamaIsSkipped() {
+    // On a formal 領収書 the top name with 様 is the customer; the issuer is lower down.
+    let found = store(["領収書", "212イングリッシュ 様", "¥5,000", "上記正に領収いたしました", "株式会社 山田文具"])
+    #expect(found?.name == "株式会社 山田文具")
+    #expect(found?.confident == true)
+}
+
+@Test func topLineWithoutMarkerIsCheck() {
+    let found = store(["JR東日本", "令和8年10月5日", "乗車券 ¥1,980"])
+    #expect(found?.name == "JR東日本")
+    #expect(found?.confident == false)
+}
+
+@Test func phoneAndPriceLinesAreNotStores() {
+    #expect(store(["TEL 03-1234-5678", "¥500", "2026/10/03"]) == nil)
+}
+
+@Test func kanaNameGetsRomaji() {
+    #expect(romajiIfKana("ローソン") == "rōson")
+    #expect(romajiIfKana("山田文具") == nil)
+}
+
+@Test func timeIsKeptWithTheDate() {
+    let result = date(["2026年10月5日(月) 12:30"])
+    #expect(result.best?.time == "12:30")
+    #expect(date(["2026年10月5日"]).best?.time == nil)
+}
+
+@Test func shopBranchNameDoesNotSetCategory() {
+    let result = readReceipt(lines: ["ローソン 渋谷駅前店", "2026年10月5日 12:30", "弁当 ¥650", "合計 ¥650"], rules: rules, currentYear: thisYear)
+    #expect(result.categories.found.map(\.id) == ["food"])
+}
+
+@Test func unmarkedStoreMustBeAboveTheDate() {
+    #expect(store(["領収書", "26/10/06", "合計 ¥500", "カード"]) == nil)
+}
+
+@Test func paymentWordsAreNotStoreNames() {
+    #expect(store(["クレジット", "2026/10/03", "合計 ¥500"]) == nil)
+}

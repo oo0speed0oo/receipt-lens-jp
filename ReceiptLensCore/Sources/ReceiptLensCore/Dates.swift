@@ -22,6 +22,8 @@ public struct DateCandidate: Sendable, Equatable {
     public var patternID: String
     /// True when the same line also shows a time such as 12:30.
     public var nextToTime: Bool
+    /// That time, "12:30", when there is one.
+    public var time: String?
 }
 
 public enum Confidence: String, Sendable {
@@ -55,7 +57,9 @@ public func readDate(lines: [String], rules: Rules, currentYear: Int) -> DateRes
     for (lineIndex, rawLine) in lines.enumerated() {
         let line = normalize(rawLine)
         let whole = NSRange(line.startIndex..., in: line)
-        let nextToTime = timeRegex.firstMatch(in: line, range: whole) != nil
+        let timeMatch = timeRegex.firstMatch(in: line, range: whole)
+        let time = timeMatch.flatMap { Range($0.range, in: line) }.map { String(line[$0]) }
+        let nextToTime = time != nil
         var taken: [NSRange] = []
 
         for (pattern, regex) in patterns {
@@ -68,7 +72,7 @@ public func readDate(lines: [String], rules: Rules, currentYear: Int) -> DateRes
                 }
                 guard let date = makeDate(from: groups, eras: rules.dates.eras, currentYear: currentYear) else { continue }
                 candidates.append(DateCandidate(date: date, lineIndex: lineIndex, range: match.range,
-                                                patternID: pattern.id, nextToTime: nextToTime))
+                                                patternID: pattern.id, nextToTime: nextToTime, time: time))
             }
         }
     }

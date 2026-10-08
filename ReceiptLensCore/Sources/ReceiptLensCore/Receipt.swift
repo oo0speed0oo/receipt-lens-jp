@@ -45,6 +45,8 @@ public struct ReceiptResult: Sendable, Equatable {
     /// How many kinds of receipt signal were found: a date, a payment word, a receipt word, a price.
     public var receiptSignals: Int
     public var isReceipt: Bool
+    /// The shop or company name for the summary card.
+    public var store: StoreName?
 
     /// The banner to show: gray when it does not look like a receipt, otherwise the payment color.
     public var banner: Banner { isReceipt ? payment.banner : .gray }
@@ -72,11 +74,16 @@ public func readReceipt(lines: [String], rules: Rules, currentYear: Int) -> Rece
     let payment = readPayment(lines: lines, rules: rules)
     let date = readDate(lines: lines, rules: rules, currentYear: currentYear)
     let signals = countReceiptSignals(lines: lines, payment: payment, date: date, rules: rules)
+    let store = readStoreName(lines: lines, rules: rules, date: date)
+    // The shop's own name is not what was bought: 渋谷駅前店 is not Transportation.
+    var categoryLines = lines
+    if let store, store.confident { categoryLines.remove(at: store.lineIndex) }
     return ReceiptResult(
         payment: payment,
         date: date,
-        categories: readCategories(lines: lines, rules: rules),
+        categories: readCategories(lines: categoryLines, rules: rules),
         receiptSignals: signals,
-        isReceipt: signals >= rules.receipt.minSignals
+        isReceipt: signals >= rules.receipt.minSignals,
+        store: store
     )
 }

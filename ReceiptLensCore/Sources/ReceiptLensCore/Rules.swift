@@ -11,13 +11,14 @@ public struct Rules: Decodable, Sendable {
     public var categories: [CategoryRule]
     public var dates: DateRules
     public var receipt: ReceiptRules
+    public var store: StoreRules
 
     public static func load(from data: Data) throws -> Rules {
         try JSONDecoder().decode(Rules.self, from: data)
     }
 
     enum CodingKeys: String, CodingKey {
-        case version, minScore, minSignalsCashCard, payment, cardBrands, categories, dates, receipt
+        case version, minScore, minSignalsCashCard, payment, cardBrands, categories, dates, receipt, store
     }
 
     public init(from decoder: Decoder) throws {
@@ -29,6 +30,7 @@ public struct Rules: Decodable, Sendable {
         categories = try container.decode([CategoryRule].self, forKey: .categories)
         dates = try container.decode(DateRules.self, forKey: .dates)
         receipt = try container.decode(ReceiptRules.self, forKey: .receipt)
+        store = try container.decode(StoreRules.self, forKey: .store)
         // JSON object keys are strings ("cash", "card", "other"); unknown ones are an error so typos are caught.
         let raw = try container.decode([String: PaymentRule].self, forKey: .payment)
         var payment: [PaymentMethod: PaymentRule] = [:]
@@ -106,6 +108,12 @@ public struct ReceiptRules: Decodable, Sendable {
     public var minSignals: Int
     public var keywords: [String]
     public var priceRegex: String
+}
+
+/// How the company name for the summary card is found.
+public struct StoreRules: Decodable, Sendable {
+    public var markers: [String]
+    public var skip: [String]
 }
 
 /// The contents of config/glossary.json.

@@ -201,6 +201,11 @@
       }
     }
   ],
+  "store": {
+    "markers": ["株式会社", "(株)", "有限会社", "(有)", "合同会社", "商店", "店"],
+    "skip": ["領収書", "領収証", "レシート", "お客様控", "控え", "様", "TEL", "電話", "登録番号", "〒"],
+    "notes": "Company name for the summary card. A line with a marker is chosen first (not lines with 様, which name the customer). Otherwise the first top line that is not skipped, shown with Check. Lines with a date, a price or only numbers are always skipped."
+  },
   "receipt": {
     "minSignals": 2,
     "keywords": ["合計", "小計", "お会計", "お買上", "領収", "レシート", "税込", "税抜", "消費税", "内税", "外税"],
