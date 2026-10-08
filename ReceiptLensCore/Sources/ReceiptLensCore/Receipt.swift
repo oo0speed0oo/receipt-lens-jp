@@ -42,13 +42,41 @@ public struct ReceiptResult: Sendable, Equatable {
     public var payment: PaymentResult
     public var date: DateResult
     public var categories: CategoryResult
+    /// How many kinds of receipt signal were found: a date, a payment word, a receipt word, a price.
+    public var receiptSignals: Int
+    public var isReceipt: Bool
+
+    /// The banner to show: gray when it does not look like a receipt, otherwise the payment color.
+    public var banner: Banner { isReceipt ? payment.banner : .gray }
+}
+
+/// Counts the kinds of receipt signal in the text. Each kind counts once.
+func countReceiptSignals(lines: [String], payment: PaymentResult, date: DateResult, rules: Rules) -> Int {
+    let normalized = lines.map(normalize)
+    var count = 0
+    if date.best != nil { count += 1 }
+    if !payment.scores.isEmpty { count += 1 }
+    let hasKeyword = rules.receipt.keywords.contains { keyword in
+        normalized.contains { $0.range(of: normalize(keyword), options: .caseInsensitive) != nil }
+    }
+    if hasKeyword { count += 1 }
+    if let price = try? NSRegularExpression(pattern: rules.receipt.priceRegex),
+       normalized.contains(where: { price.firstMatch(in: $0, range: NSRange($0.startIndex..., in: $0)) != nil }) {
+        count += 1
+    }
+    return count
 }
 
 /// Reads lines of recognized receipt text, top to bottom, into a result.
 public func readReceipt(lines: [String], rules: Rules, currentYear: Int) -> ReceiptResult {
-    ReceiptResult(
-        payment: readPayment(lines: lines, rules: rules),
-        date: readDate(lines: lines, rules: rules, currentYear: currentYear),
-        categories: readCategories(lines: lines, rules: rules)
+    let payment = readPayment(lines: lines, rules: rules)
+    let date = readDate(lines: lines, rules: rules, currentYear: currentYear)
+    let signals = countReceiptSignals(lines: lines, payment: payment, date: date, rules: rules)
+    return ReceiptResult(
+        payment: payment,
+        date: date,
+        categories: readCategories(lines: lines, rules: rules),
+        receiptSignals: signals,
+        isReceipt: signals >= rules.receipt.minSignals
     )
 }

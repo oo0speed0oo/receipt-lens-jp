@@ -3,6 +3,7 @@
 //  ReceiptLens
 //
 //  The scan screen: live camera behind, with the banner, lines and category on top.
+//  Step 5: auto-hold, the freeze and release button, the light button.
 //
 
 import ReceiptLensCore
@@ -12,27 +13,53 @@ struct ContentView: View {
     @StateObject private var reader = TextReader()
     @Environment(\.scenePhase) private var scenePhase
 
+    /// Locked on a receipt until the user taps X. The lines stay in memory only.
+    @State private var heldLines: [String]?
+    @State private var tracker = SteadinessTracker()
+
     var body: some View {
-        let lines = Self.demoLines ?? reader.lines
+        let lines = heldLines ?? Self.demo?.lines ?? reader.lines
+        let held = heldLines != nil
         let result = lines.isEmpty ? nil : readReceipt(lines: lines, rules: AppConfig.rules, currentYear: Self.currentYear)
+        // Only blame the light when nothing clear was read.
+        let isDark = !held && (Self.demo?.dark ?? reader.isDark) && !(result?.isReceipt ?? false)
 
         ZStack {
-            if Self.demoLines == nil {
+            if Self.demo == nil {
                 camera
             } else {
                 Color.black.ignoresSafeArea()
             }
             VStack(spacing: 10) {
-                BannerView(result: result)
-                if lines.isEmpty {
+                BannerView(result: result, isDark: isDark)
+                if lines.isEmpty || isDark {
                     // Leave the middle clear so the receipt can be lined up.
                     Spacer()
                 } else {
-                    LinesPanel(lines: lines, result: result)
+                    LinesPanel(lines: lines, result: result, held: held)
                 }
-                HStack {
-                    CategoryLabel(categories: result?.categories)
+                HStack(spacing: 10) {
+                    CategoryLabel(categories: result?.isReceipt == true ? result?.categories : nil)
                     Spacer()
+                    if reader.hasTorch || Self.demo != nil {
+                        RoundButton(systemImage: reader.torchOn ? "lightbulb.fill" : "lightbulb",
+                                    label: reader.torchOn ? "Turn light off" : "Turn light on",
+                                    tint: reader.torchOn ? .orange : .primary,
+                                    fill: reader.torchOn ? Color.orange.opacity(0.2) : Color(.systemBackground)) {
+                            reader.toggleTorch()
+                        }
+                    }
+                    if held {
+                        RoundButton(systemImage: "xmark", label: "Release and scan again",
+                                    tint: .red, fill: Color.red.opacity(0.12)) {
+                            release()
+                        }
+                    } else {
+                        RoundButton(systemImage: "pause.fill", label: "Freeze") {
+                            hold(lines)
+                        }
+                        .disabled(lines.isEmpty)
+                    }
                 }
                 if !reader.japaneseSupported {
                     Text("Japanese reading is not supported on this phone")
@@ -42,20 +69,45 @@ struct ContentView: View {
             }
             .padding(12)
         }
-        .onAppear { reader.start() }
+        .onAppear {
+            reader.start()
+            if let demo = Self.demo, demo.held { heldLines = demo.lines }
+        }
         .onChange(of: scenePhase) { phase in
             if phase == .active { reader.start() } else { reader.stop() }
         }
+        .onChange(of: reader.lines) { newLines in
+            guard heldLines == nil else { return }
+            let isReceipt = readReceipt(lines: newLines, rules: AppConfig.rules, currentYear: Self.currentYear).isReceipt
+            if tracker.update(lines: newLines, isReceipt: isReceipt, at: Date()) {
+                hold(newLines)
+                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            }
+        }
     }
 
-    /// Debug builds only: launch with `-demo card`, `-demo cash` or `-demo unclear` to check the
-    /// screen in the simulator, which has no camera. Made-up lines, not real receipts.
-    private static let demoLines: [String]? = {
+    private func hold(_ lines: [String]) {
+        guard !lines.isEmpty else { return }
+        heldLines = lines
+        reader.setPaused(true)
+    }
+
+    private func release() {
+        heldLines = nil
+        tracker.reset()
+        reader.setPaused(false)
+    }
+
+    /// Debug builds only: launch with `-demo card`, `-demo cash`, `-demo unclear`, `-demo menu` or
+    /// `-demo dark` to check the screen in the simulator, which has no camera. Made-up lines, not real receipts.
+    private static let demo: (lines: [String], held: Bool, dark: Bool)? = {
         #if DEBUG
         switch UserDefaults.standard.string(forKey: "demo") {
-        case "card": return ["JR東日本", "2026年10月3日 09:12", "乗車券 ¥1,980", "合計 ¥1,980", "クレジット VISA", "承認番号 004512"]
-        case "cash": return ["ランチ", "2026年10月5日 12:30", "弁当 ¥650", "ノート ¥220", "合計 ¥870", "現金 ¥1,000", "お釣り ¥130"]
-        case "unclear": return ["領収書", "26/10/06", "合計 ¥500", "カード"]
+        case "card": return (["JR東日本", "2026年10月3日 09:12", "乗車券 ¥1,980", "合計 ¥1,980", "クレジット VISA", "承認番号 004512"], true, false)
+        case "cash": return (["ランチ", "2026年10月5日 12:30", "弁当 ¥650", "ノート ¥220", "合計 ¥870", "現金 ¥1,000", "お釣り ¥130"], true, false)
+        case "unclear": return (["領収書", "26/10/06", "合計 ¥500", "カード"], false, false)
+        case "menu": return (["メニュー", "ラーメン 900"], false, false)
+        case "dark": return (["..."], false, true)
         default: return nil
         }
         #else

@@ -10,13 +10,14 @@ public struct Rules: Decodable, Sendable {
     public var cardBrands: [String]
     public var categories: [CategoryRule]
     public var dates: DateRules
+    public var receipt: ReceiptRules
 
     public static func load(from data: Data) throws -> Rules {
         try JSONDecoder().decode(Rules.self, from: data)
     }
 
     enum CodingKeys: String, CodingKey {
-        case version, minScore, minSignalsCashCard, payment, cardBrands, categories, dates
+        case version, minScore, minSignalsCashCard, payment, cardBrands, categories, dates, receipt
     }
 
     public init(from decoder: Decoder) throws {
@@ -27,6 +28,7 @@ public struct Rules: Decodable, Sendable {
         cardBrands = try container.decode([String].self, forKey: .cardBrands)
         categories = try container.decode([CategoryRule].self, forKey: .categories)
         dates = try container.decode(DateRules.self, forKey: .dates)
+        receipt = try container.decode(ReceiptRules.self, forKey: .receipt)
         // JSON object keys are strings ("cash", "card", "other"); unknown ones are an error so typos are caught.
         let raw = try container.decode([String: PaymentRule].self, forKey: .payment)
         var payment: [PaymentMethod: PaymentRule] = [:]
@@ -81,6 +83,13 @@ public struct DatePattern: Decodable, Sendable {
     public var id: String
     public var regex: String
     public var lowConfidence: Bool?
+}
+
+/// What makes text look like a receipt (the gray "Not a receipt" banner otherwise).
+public struct ReceiptRules: Decodable, Sendable {
+    public var minSignals: Int
+    public var keywords: [String]
+    public var priceRegex: String
 }
 
 /// The contents of config/glossary.json.

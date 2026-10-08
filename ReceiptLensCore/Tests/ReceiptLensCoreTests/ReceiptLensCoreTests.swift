@@ -248,3 +248,62 @@ private func date(_ lines: [String]) -> DateResult {
 @Test func latinOnlyLineIsNotFlagged() {
     #expect(!translateLine("VISA 1234", glossary: glossary).hasUnknownJapanese)
 }
+
+// MARK: - Not a receipt
+
+@Test func menuIsNotAReceipt() {
+    let result = readReceipt(lines: ["メニュー", "ラーメン 900"], rules: rules, currentYear: thisYear)
+    #expect(!result.isReceipt)
+    #expect(result.banner == .gray)
+}
+
+@Test func receiptWithTotalAndPriceIsAReceipt() {
+    let result = readReceipt(lines: ["合計 ¥500"], rules: rules, currentYear: thisYear)
+    #expect(result.isReceipt)
+    #expect(result.banner == .yellow)
+}
+
+@Test func yenSignInFullWidthCounts() {
+    #expect(readReceipt(lines: ["お会計 ￥1,000"], rules: rules, currentYear: thisYear).isReceipt)
+}
+
+@Test func priceInEnCounts() {
+    #expect(readReceipt(lines: ["2026/10/03", "コーヒー 450円"], rules: rules, currentYear: thisYear).isReceipt)
+}
+
+// MARK: - Steadiness (auto-hold)
+
+private let start = Date(timeIntervalSinceReferenceDate: 0)
+private let sample = ["領収書", "2026年10月3日", "合計 ¥1,200", "現金 ¥2,000", "お釣り ¥800"]
+
+@Test func similarReadingsAreSimilar() {
+    // One character read differently should still count as the same receipt.
+    let wobble = ["領収書", "2026年10月3日", "合計 ¥1,200", "現金 ¥2,000", "お釣リ ¥800"]
+    #expect(textSimilarity(sample, wobble) >= 0.8)
+}
+
+@Test func differentReceiptsAreNotSimilar() {
+    #expect(textSimilarity(sample, ["JR東日本", "乗車券 ¥1,980", "クレジット VISA"]) < 0.3)
+}
+
+/// Feeds readings at the given seconds and returns whether each one said "hold".
+private func feed(_ readings: [(lines: [String], isReceipt: Bool, at: Double)]) -> [Bool] {
+    var tracker = SteadinessTracker()
+    return readings.map { tracker.update(lines: $0.lines, isReceipt: $0.isReceipt, at: start + $0.at) }
+}
+
+@Test func holdsAfterOneSteadySecond() {
+    let held = feed([(sample, true, 0), (sample, true, 0.4), (sample, true, 0.8), (sample, true, 1.2)])
+    #expect(held == [false, false, false, true])
+}
+
+@Test func movingTheCameraRestartsTheClock() {
+    let other = ["JR東日本", "乗車券 ¥1,980"]
+    let held = feed([(sample, true, 0), (sample, true, 0.8), (other, true, 1.2), (other, true, 1.6), (other, true, 2.2)])
+    #expect(held == [false, false, false, false, true])
+}
+
+@Test func neverHoldsWhenNotAReceipt() {
+    let held = feed((0..<10).map { (["メニュー"], false, Double($0)) })
+    #expect(!held.contains(true))
+}

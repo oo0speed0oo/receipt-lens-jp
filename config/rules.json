@@ -109,6 +109,12 @@
       "tip": null
     }
   ],
+  "receipt": {
+    "minSignals": 2,
+    "keywords": ["合計", "小計", "お会計", "お買上", "領収", "レシート", "税込", "税抜", "消費税", "内税", "外税"],
+    "priceRegex": "¥\\s?[0-9][0-9,]*|[0-9][0-9,]*円",
+    "notes": "Looks like a receipt when at least minSignals of these are found: a date, a payment word, one of the keywords, a price. Fewer means the gray Not a receipt banner."
+  },
   "categoryNotes": "tip is null until a real tip is written and checked (see docs/BUILD_PLAN.md, Step 8). Two or more categories found means the label is Mixed.",
   "dates": {
     "eras": [

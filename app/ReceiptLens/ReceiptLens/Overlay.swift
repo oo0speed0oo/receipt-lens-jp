@@ -45,9 +45,13 @@ private let dateHighlight = Color(red: 1.0, green: 0.88, blue: 0.40)
 
 struct BannerView: View {
     let result: ReceiptResult?
+    /// The picture is too dark and nothing clear was read: say so instead of guessing.
+    var isDark = false
+
+    private var banner: Banner? { isDark ? .yellow : result?.banner }
 
     var body: some View {
-        let style = BannerStyle.of(result?.payment.banner)
+        let style = BannerStyle.of(banner)
         VStack(alignment: .leading, spacing: 2) {
             Text(title)
                 .font(.title2.bold())
@@ -67,8 +71,9 @@ struct BannerView: View {
     }
 
     private var title: String {
-        guard let payment = result?.payment else { return "Looking…" }
-        switch payment.banner {
+        if isDark { return "Check this" }
+        guard let result else { return "Looking…" }
+        switch result.banner {
         case .blue: return "Credit card"
         case .red: return "Cash"
         case .green: return "Other payment"
@@ -78,8 +83,10 @@ struct BannerView: View {
     }
 
     private var subtitle: String {
-        guard let payment = result?.payment else { return "Hold steady" }
-        switch payment.banner {
+        if isDark { return "Image is dark: tap the light" }
+        guard let result else { return "Hold steady" }
+        let payment = result.payment
+        switch result.banner {
         case .blue: return payment.cardBrand ?? "Card brand not printed"
         case .red: return "No card info"
         case .green: return payment.signals[.other]?.joined(separator: ", ") ?? ""
@@ -94,9 +101,11 @@ struct BannerView: View {
 struct LinesPanel: View {
     let lines: [String]
     let result: ReceiptResult?
+    /// Locked on a receipt: blue border, as in the demo GIF.
+    var held = false
 
     var body: some View {
-        let style = BannerStyle.of(result?.payment.banner)
+        let style = BannerStyle.of(result?.banner)
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
                 ForEach(Array(lines.enumerated()), id: \.offset) { index, line in
@@ -111,7 +120,31 @@ struct LinesPanel: View {
             .padding(14)
         }
         .background(Color(.systemBackground).opacity(0.97), in: RoundedRectangle(cornerRadius: 10))
-        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color(white: 0.5).opacity(0.3), lineWidth: 1))
+        .overlay(RoundedRectangle(cornerRadius: 10).stroke(held ? Color.blue : Color(white: 0.5).opacity(0.3), lineWidth: held ? 2.5 : 1))
+    }
+}
+
+// MARK: - Buttons
+
+/// A round button for the bottom bar (light, freeze, release).
+struct RoundButton: View {
+    let systemImage: String
+    let label: String
+    var tint: Color = .primary
+    var fill: Color = Color(.systemBackground)
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(.title3.weight(.semibold))
+                .foregroundStyle(tint)
+                .frame(width: 48, height: 48)
+                .background(fill, in: Circle())
+                .background(Color(.systemBackground), in: Circle())
+                .overlay(Circle().stroke(Color(white: 0.5).opacity(0.4), lineWidth: 1))
+        }
+        .accessibilityLabel(label)
     }
 }
 
