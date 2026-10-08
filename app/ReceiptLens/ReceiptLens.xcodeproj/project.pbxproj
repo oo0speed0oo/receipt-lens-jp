@@ -6,9 +6,17 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		1FDAD1A23077367A00412878 /* ReceiptLensCore in Frameworks */ = {isa = PBXBuildFile; productRef = 1FDAD1A13077367A00412878 /* ReceiptLensCore */; };
+		1FDAD1A53077367A00412878 /* rules.json in Resources */ = {isa = PBXBuildFile; fileRef = 1FDAD1A33077367A00412878 /* rules.json */; };
+		1FDAD1A63077367A00412878 /* glossary.json in Resources */ = {isa = PBXBuildFile; fileRef = 1FDAD1A43077367A00412878 /* glossary.json */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXFileReference section */
 		1FDAD1693077367A00412878 /* ReceiptLens.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ReceiptLens.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		1FDAD1903077367A00412878 /* Base.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Base.xcconfig; sourceTree = "<group>"; };
+		1FDAD1A33077367A00412878 /* rules.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = rules.json; path = ../../config/rules.json; sourceTree = SOURCE_ROOT; };
+		1FDAD1A43077367A00412878 /* glossary.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = glossary.json; path = ../../config/glossary.json; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -24,6 +32,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				1FDAD1A23077367A00412878 /* ReceiptLensCore in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -34,6 +43,7 @@
 			isa = PBXGroup;
 			children = (
 				1FDAD1903077367A00412878 /* Base.xcconfig */,
+				1FDAD1A73077367A00412878 /* config */,
 				1FDAD16B3077367A00412878 /* ReceiptLens */,
 				1FDAD16A3077367A00412878 /* Products */,
 			);
@@ -45,6 +55,15 @@
 				1FDAD1693077367A00412878 /* ReceiptLens.app */,
 			);
 			name = Products;
+			sourceTree = "<group>";
+		};
+		1FDAD1A73077367A00412878 /* config */ = {
+			isa = PBXGroup;
+			children = (
+				1FDAD1A33077367A00412878 /* rules.json */,
+				1FDAD1A43077367A00412878 /* glossary.json */,
+			);
+			name = config;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -67,6 +86,7 @@
 			);
 			name = ReceiptLens;
 			packageProductDependencies = (
+				1FDAD1A13077367A00412878 /* ReceiptLensCore */,
 			);
 			productName = ReceiptLens;
 			productReference = 1FDAD1693077367A00412878 /* ReceiptLens.app */;
@@ -96,6 +116,9 @@
 			);
 			mainGroup = 1FDAD1603077367A00412878;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				1FDAD1A03077367A00412878 /* XCLocalSwiftPackageReference "../../ReceiptLensCore" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 1FDAD16A3077367A00412878 /* Products */;
 			projectDirPath = "";
@@ -111,6 +134,8 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				1FDAD1A53077367A00412878 /* rules.json in Resources */,
+				1FDAD1A63077367A00412878 /* glossary.json in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -257,10 +282,10 @@
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_NSCameraUsageDescription = "Receipt Lens uses the camera to read receipts on your iPhone. Nothing is saved or sent anywhere.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
-				INFOPLIST_KEY_NSCameraUsageDescription = "Receipt Lens uses the camera to read receipts on your iPhone. Nothing is saved or sent anywhere.";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -289,10 +314,10 @@
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_NSCameraUsageDescription = "Receipt Lens uses the camera to read receipts on your iPhone. Nothing is saved or sent anywhere.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
-				INFOPLIST_KEY_NSCameraUsageDescription = "Receipt Lens uses the camera to read receipts on your iPhone. Nothing is saved or sent anywhere.";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -334,6 +359,20 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		1FDAD1A03077367A00412878 /* XCLocalSwiftPackageReference "../../ReceiptLensCore" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../../ReceiptLensCore;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		1FDAD1A13077367A00412878 /* ReceiptLensCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = ReceiptLensCore;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 1FDAD1613077367A00412878 /* Project object */;
 }

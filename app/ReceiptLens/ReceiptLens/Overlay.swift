@@ -1,0 +1,213 @@
+//
+//  Overlay.swift
+//  ReceiptLens
+//
+//  Step 4: the banner, the lines in English, the date highlight and the category label.
+//  Layout follows docs/receipt-lens-demo.gif.
+//
+
+import ReceiptLensCore
+import SwiftUI
+
+// MARK: - Colors
+
+/// Blue = card, red = cash, green = other, yellow = check this, gray = not a receipt (CLAUDE.md).
+struct BannerStyle {
+    var fill: Color
+    var border: Color
+    var text: Color
+
+    static func of(_ banner: Banner?) -> BannerStyle {
+        switch banner {
+        case .blue: BannerStyle(fill: .blue.opacity(0.12), border: .blue.opacity(0.45), text: Color(light: (0.05, 0.25, 0.55), dark: (0.55, 0.75, 1.0)))
+        case .red: BannerStyle(fill: .red.opacity(0.10), border: .red.opacity(0.40), text: Color(light: (0.55, 0.10, 0.10), dark: (1.0, 0.55, 0.55)))
+        case .green: BannerStyle(fill: .green.opacity(0.12), border: .green.opacity(0.45), text: Color(light: (0.05, 0.40, 0.15), dark: (0.50, 0.90, 0.60)))
+        case .yellow: BannerStyle(fill: .orange.opacity(0.14), border: .orange.opacity(0.70), text: Color(light: (0.45, 0.28, 0.0), dark: (1.0, 0.80, 0.45)))
+        case .gray, nil: BannerStyle(fill: Color(white: 0.5).opacity(0.12), border: Color(white: 0.5).opacity(0.35), text: .primary)
+        }
+    }
+}
+
+extension Color {
+    /// A darker shade on light backgrounds and a lighter one in dark mode, so text stays readable.
+    init(light: (Double, Double, Double), dark: (Double, Double, Double)) {
+        self.init(UIColor { traits in
+            let c = traits.userInterfaceStyle == .dark ? dark : light
+            return UIColor(red: c.0, green: c.1, blue: c.2, alpha: 1)
+        })
+    }
+}
+
+/// The yellow date highlight.
+private let dateHighlight = Color(red: 1.0, green: 0.88, blue: 0.40)
+
+// MARK: - Banner
+
+struct BannerView: View {
+    let result: ReceiptResult?
+
+    var body: some View {
+        let style = BannerStyle.of(result?.payment.banner)
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+                .font(.title2.bold())
+            Text(subtitle)
+                .font(.subheadline)
+        }
+        .foregroundStyle(style.text)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        // Modifiers stack inward-out: the tint sits on a solid backing so the camera does not show through.
+        .background(style.fill, in: RoundedRectangle(cornerRadius: 10))
+        .background(Color(.systemBackground), in: RoundedRectangle(cornerRadius: 10))
+        .overlay(RoundedRectangle(cornerRadius: 10).stroke(style.border, lineWidth: 1.5))
+        .clipShape(RoundedRectangle(cornerRadius: 10))
+        .accessibilityElement(children: .combine)
+    }
+
+    private var title: String {
+        guard let payment = result?.payment else { return "Looking…" }
+        switch payment.banner {
+        case .blue: return "Credit card"
+        case .red: return "Cash"
+        case .green: return "Other payment"
+        case .yellow: return "Check this"
+        case .gray: return "Not a receipt"
+        }
+    }
+
+    private var subtitle: String {
+        guard let payment = result?.payment else { return "Hold steady" }
+        switch payment.banner {
+        case .blue: return payment.cardBrand ?? "Card brand not printed"
+        case .red: return "No card info"
+        case .green: return payment.signals[.other]?.joined(separator: ", ") ?? ""
+        case .yellow: return payment.scores.isEmpty ? "No payment words found" : "Payment is not clear"
+        case .gray: return "Try again"
+        }
+    }
+}
+
+// MARK: - Lines
+
+struct LinesPanel: View {
+    let lines: [String]
+    let result: ReceiptResult?
+
+    var body: some View {
+        let style = BannerStyle.of(result?.payment.banner)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 10) {
+                ForEach(Array(lines.enumerated()), id: \.offset) { index, line in
+                    if index == result?.date.best?.lineIndex, let found = result?.date {
+                        DateRow(line: line, found: found, color: style.text)
+                    } else {
+                        LineRow(translation: translateLine(line, glossary: AppConfig.glossary), color: style.text)
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(14)
+        }
+        .background(Color(.systemBackground).opacity(0.97), in: RoundedRectangle(cornerRadius: 10))
+        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color(white: 0.5).opacity(0.3), lineWidth: 1))
+    }
+}
+
+private struct LineRow: View {
+    let translation: LineTranslation
+    let color: Color
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            // Small gray Japanese above, only when the English line is different.
+            if translation.english != translation.original {
+                Text(translation.original)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(translation.english)
+                    .font(.headline)
+                    .foregroundStyle(translation.hasUnknownJapanese ? Color.primary.opacity(0.7) : color)
+                if translation.hasUnknownJapanese {
+                    // Lines the glossary does not know stay in Japanese with a yellow flag (DECISIONS.md).
+                    Image(systemName: "flag.fill")
+                        .font(.caption2)
+                        .foregroundStyle(.orange)
+                        .accessibilityLabel("Not in glossary")
+                }
+            }
+        }
+    }
+}
+
+private struct DateRow: View {
+    let line: String
+    let found: DateResult
+    let color: Color
+
+    var body: some View {
+        if let best = found.best {
+            let normalized = normalize(line) as NSString
+            let rest = normalized.replacingCharacters(in: best.range, with: " ")
+            let restEnglish = translateLine(rest, glossary: AppConfig.glossary).english
+            VStack(alignment: .leading, spacing: 1) {
+                Text(normalized as String)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(Self.format(best.date))
+                        .font(.headline)
+                        .foregroundStyle(.black)
+                        .padding(.horizontal, 4)
+                        .background(dateHighlight, in: RoundedRectangle(cornerRadius: 4))
+                    if !restEnglish.isEmpty {
+                        Text(restEnglish)
+                            .font(.headline)
+                            .foregroundStyle(color)
+                    }
+                    if found.confidence == .low {
+                        Text("Check date")
+                            .font(.caption.bold())
+                            .foregroundStyle(BannerStyle.of(.yellow).text)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(BannerStyle.of(.yellow).fill, in: Capsule())
+                    }
+                }
+            }
+        }
+    }
+
+    /// "Oct 3, 2026", as in the demo GIF.
+    static func format(_ date: ReceiptDate) -> String {
+        let months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+        return "\(months[date.month - 1]) \(date.day), \(date.year)"
+    }
+}
+
+// MARK: - Category
+
+struct CategoryLabel: View {
+    let categories: CategoryResult?
+
+    var body: some View {
+        let found = categories?.found ?? []
+        let mixed = categories?.isMixed ?? false
+        Text(text(found: found, mixed: mixed))
+            .font(.subheadline)
+            .foregroundStyle(found.isEmpty ? Color.secondary : Color.primary)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .background(mixed ? Color.orange.opacity(0.18) : Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 8))
+            .background(Color(.systemBackground), in: RoundedRectangle(cornerRadius: 8))
+    }
+
+    private func text(found: [CategoryRule], mixed: Bool) -> String {
+        if found.isEmpty { return "Category" }
+        if mixed { return "Mixed: " + found.map(\.label).joined(separator: " + ") }
+        return found[0].label
+    }
+}

@@ -226,3 +226,25 @@ private func date(_ lines: [String]) -> DateResult {
     #expect(result.date.best?.lineIndex == 2)
     #expect(result.categories.isMixed)
 }
+
+// MARK: - Line translation
+
+@Test func translatesKnownWordsAndKeepsPrices() {
+    let line = translateLine("合計 ¥1,200", glossary: glossary)
+    #expect(line.english == "Total ¥1,200")
+    #expect(!line.hasUnknownJapanese)
+}
+
+@Test func translatesWordsWithoutSpaces() {
+    #expect(translateLine("現金お釣り", glossary: glossary).english == "Cash Change")
+}
+
+@Test func unknownJapaneseIsFlagged() {
+    let line = translateLine("ラーメン 900", glossary: glossary)
+    #expect(line.english == "ラーメン 900")
+    #expect(line.hasUnknownJapanese)
+}
+
+@Test func latinOnlyLineIsNotFlagged() {
+    #expect(!translateLine("VISA 1234", glossary: glossary).hasUnknownJapanese)
+}
