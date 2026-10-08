@@ -64,49 +64,141 @@
       "id": "transportation",
       "label": "Transportation",
       "keywords": ["JR", "駅", "乗車券", "切符", "運賃", "タクシー", "地下鉄", "バス", "高速", "ETC", "新幹線", "特急券"],
-      "tip": null
+      "tip": {
+        "text": "Public transport fares under ¥30,000 (tax included) are an exception: the buyer does not need a qualified invoice, and recording the trip in the books is enough to claim the consumption tax. Ask the accountant how they want it written down.",
+        "sources": [
+          {
+            "title": "NTA Tax Answer No.6496 仕入税額控除をするための帳簿及び請求書等の保存",
+            "url": "https://www.nta.go.jp/taxes/shiraberu/taxanswer/shohi/6496.htm"
+          }
+        ],
+        "lastChecked": "2026-10-08",
+        "reviewedByAccountant": false
+      }
     },
     {
       "id": "food",
       "label": "Food and drink",
       "keywords": ["飲食", "弁当", "おにぎり", "カフェ", "コーヒー", "ランチ", "ドリンク", "食事", "レストラン", "居酒屋"],
-      "tip": null
+      "tip": {
+        "text": "Food has two tax rates. Food and drink to take away is 8% (reduced rate). Eating in at a restaurant (外食) and alcohol are 10%. Planned, not yet law: on 15 Sep 2026 the Cabinet decided to cut the food rate to 1% from 1 Apr 2027 to 31 Mar 2029, with eating in still at 10%. It only happens if the Diet passes the bill.",
+        "sources": [
+          {
+            "title": "NTA Tax Answer No.6102 消費税の軽減税率制度",
+            "url": "https://www.nta.go.jp/taxes/shiraberu/taxanswer/shohi/6102.htm"
+          },
+          {
+            "title": "NTA Q&A 飲食料品に係る２年間の消費税率引下げに関するＱ＆Ａ (Sep 2026)",
+            "url": "https://www.nta.go.jp/taxes/shiraberu/zeimokubetsu/shohi/keigenzeiritsu/pdf/0026008-127_qa.pdf"
+          }
+        ],
+        "lastChecked": "2026-10-08",
+        "reviewedByAccountant": false
+      }
     },
     {
       "id": "supplies",
       "label": "School supplies",
       "keywords": ["文房具", "ノート", "ボールペン", "コピー用紙", "事務用品", "消耗品"],
-      "tip": null
+      "tip": {
+        "text": "An item under ¥100,000, or one used up within a year, can be counted as an expense in full in the year it starts being used. Things normally sold as a set (a table with its chairs) are judged as one set. The same ¥100,000 line is shown for individuals (No.2100) and companies (No.5403).",
+        "sources": [
+          {
+            "title": "NTA Tax Answer No.2100 減価償却のあらまし (individuals)",
+            "url": "https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/2100.htm"
+          },
+          {
+            "title": "NTA Tax Answer No.5403 少額の減価償却資産になるかどうかの判定の例示 (companies)",
+            "url": "https://www.nta.go.jp/taxes/shiraberu/taxanswer/hojin/5403.htm"
+          }
+        ],
+        "lastChecked": "2026-10-08",
+        "reviewedByAccountant": false
+      }
     },
     {
       "id": "books",
       "label": "Books and materials",
       "keywords": ["書籍", "書店", "教材"],
-      "tip": null
+      "tip": {
+        "text": "Books and teaching materials are taxed at the standard 10%. Only newspapers issued at least twice a week and bought on a subscription get the reduced 8% rate.",
+        "sources": [
+          {
+            "title": "NTA Tax Answer No.6102 消費税の軽減税率制度",
+            "url": "https://www.nta.go.jp/taxes/shiraberu/taxanswer/shohi/6102.htm"
+          }
+        ],
+        "lastChecked": "2026-10-08",
+        "reviewedByAccountant": false
+      }
     },
     {
       "id": "software_online",
       "label": "Software and online",
       "keywords": ["Amazon", "アマゾン", "ソフトウェア", "ライセンス", "サブスクリプション", "利用料"],
-      "tip": null
+      "tip": {
+        "text": "Many receipts print a registration number: T plus 13 digits. You can check it on the National Tax Agency's publication site by typing the 13 digits without the T.",
+        "sources": [
+          {
+            "title": "NTA Qualified Invoice Issuer Publication Site (適格請求書発行事業者公表サイト)",
+            "url": "https://www.invoice-kohyo.nta.go.jp/"
+          }
+        ],
+        "lastChecked": "2026-10-08",
+        "reviewedByAccountant": false
+      }
     },
     {
       "id": "car_parking",
       "label": "Car and parking",
       "keywords": ["駐車", "パーキング", "ガソリン", "給油"],
-      "tip": null
+      "tip": {
+        "text": "Coin parking is not covered by the vending machine exception, so keep the receipt from the parking machine. The operator may give a simplified qualified invoice (適格簡易請求書), which does not need the buyer's name.",
+        "sources": [
+          {
+            "title": "NTA Invoice Q&A 問47 (自動販売機及び自動サービス機の範囲)",
+            "url": "https://www.nta.go.jp/taxes/shiraberu/zeimokubetsu/shohi/keigenzeiritsu/pdf/qa/47.pdf"
+          }
+        ],
+        "lastChecked": "2026-10-08",
+        "reviewedByAccountant": false
+      }
     },
     {
       "id": "utilities_phone",
       "label": "Utilities and phone",
       "keywords": ["電気", "ガス", "水道", "通信", "携帯", "電話", "インターネット"],
-      "tip": null
+      "tip": {
+        "text": "For an individual business owner, a bill used for both home and business (for example electricity or phone) is only partly a business expense: the part that records clearly show was needed for the business. Companies are treated differently, so ask the accountant.",
+        "sources": [
+          {
+            "title": "NTA Tax Answer No.2210 必要経費の知識",
+            "url": "https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/2210.htm"
+          }
+        ],
+        "lastChecked": "2026-10-08",
+        "reviewedByAccountant": false
+      }
     },
     {
       "id": "postage",
       "label": "Postage and shipping",
       "keywords": ["切手", "郵便", "宅急便", "ゆうパック", "送料"],
-      "tip": null
+      "tip": {
+        "text": "Buying stamps from Japan Post is not subject to consumption tax (非課税). Mail sent from a postbox and paid only with stamps needs no qualified invoice; recording it in the books is enough.",
+        "sources": [
+          {
+            "title": "NTA Tax Answer No.6201 非課税となる取引",
+            "url": "https://www.nta.go.jp/taxes/shiraberu/taxanswer/shohi/6201.htm"
+          },
+          {
+            "title": "NTA Tax Answer No.6496 仕入税額控除をするための帳簿及び請求書等の保存",
+            "url": "https://www.nta.go.jp/taxes/shiraberu/taxanswer/shohi/6496.htm"
+          }
+        ],
+        "lastChecked": "2026-10-08",
+        "reviewedByAccountant": false
+      }
     }
   ],
   "receipt": {
@@ -115,7 +207,7 @@
     "priceRegex": "¥\\s?[0-9][0-9,]*|[0-9][0-9,]*円",
     "notes": "Looks like a receipt when at least minSignals of these are found: a date, a payment word, one of the keywords, a price. Fewer means the gray Not a receipt banner."
   },
-  "categoryNotes": "tip is null until a real tip is written and checked (see docs/BUILD_PLAN.md, Step 8). Two or more categories found means the label is Mixed.",
+  "categoryNotes": "Each tip is general information for learning, not tax advice. Every tip needs at least one official source that was opened, a lastChecked date, and reviewedByAccountant stays false until the accountant has reviewed it (docs/TAX_TIPS.md). Two or more categories found means the label is Mixed.",
   "dates": {
     "eras": [
       { "name": "令和", "abbrev": "R", "addToYear": 2018, "starts": "2019-05-01" },

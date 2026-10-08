@@ -299,22 +299,98 @@ private struct DateRow: View {
 
 struct CategoryLabel: View {
     let categories: CategoryResult?
+    @State private var showingTips = false
 
     var body: some View {
         let found = categories?.found ?? []
         let mixed = categories?.isMixed ?? false
-        Text(text(found: found, mixed: mixed))
+        let hasTips = found.contains { $0.tip != nil }
+        Button { showingTips = true } label: {
+            HStack(spacing: 6) {
+                Text(text(found: found, mixed: mixed))
+                    .lineLimit(2)
+                if hasTips {
+                    // Tap-for-tip.
+                    Image(systemName: "lightbulb.max")
+                        .foregroundStyle(.orange)
+                }
+            }
             .font(.subheadline)
             .foregroundStyle(found.isEmpty ? Color.secondary : Color.primary)
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
             .background(mixed ? Color.orange.opacity(0.18) : Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 8))
             .background(Color(.systemBackground), in: RoundedRectangle(cornerRadius: 8))
+        }
+        .buttonStyle(.plain)
+        .disabled(!hasTips)
+        .accessibilityHint(hasTips ? "Shows a tax tip" : "")
+        .sheet(isPresented: $showingTips) {
+            TipSheet(categories: found.filter { $0.tip != nil })
+                // Half height, so the banner stays in view.
+                .presentationDetents([.medium, .large])
+        }
     }
 
     private func text(found: [CategoryRule], mixed: Bool) -> String {
         if found.isEmpty { return "Category" }
         if mixed { return "Mixed: " + found.map(\.label).joined(separator: " + ") }
         return found[0].label
+    }
+}
+
+// MARK: - Tax tips
+
+/// Step 8: general tax information for learning, with its sources and last-checked date. Never a calculation.
+struct TipSheet: View {
+    let categories: [CategoryRule]
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            List {
+                ForEach(categories, id: \.id) { category in
+                    if let tip = category.tip {
+                        Section(category.label) {
+                            Text(tip.text)
+                            if !tip.reviewedByAccountant {
+                                Label("Not yet reviewed by the accountant", systemImage: "exclamationmark.triangle.fill")
+                                    .font(.footnote.bold())
+                                    .foregroundStyle(.orange)
+                            }
+                            ForEach(tip.sources, id: \.url) { source in
+                                if let url = URL(string: source.url) {
+                                    // Opens in Safari; the app itself makes no network calls.
+                                    Link(destination: url) {
+                                        Label(source.title, systemImage: "safari")
+                                            .font(.footnote)
+                                    }
+                                }
+                            }
+                            Text("Last checked: \(Self.format(tip.lastChecked))")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                Section {
+                } footer: {
+                    Text("General information for learning, not tax advice. Rules change; the accountant decides how each receipt is handled.")
+                }
+            }
+            .navigationTitle("Tax tip")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+            }
+        }
+    }
+
+    /// "2026-10-08" becomes "Oct 8, 2026".
+    static func format(_ isoDate: String) -> String {
+        let parts = isoDate.split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 3, (1...12).contains(parts[1]) else { return isoDate }
+        let months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+        return "\(months[parts[1] - 1]) \(parts[2]), \(parts[0])"
     }
 }

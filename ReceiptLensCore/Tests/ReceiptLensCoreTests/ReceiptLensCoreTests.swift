@@ -415,3 +415,18 @@ private func feed(_ readings: [(lines: [String], isReceipt: Bool, at: Double)]) 
     #expect(quiz.isFinished)
     #expect(quiz.answered == 3)
 }
+
+// MARK: - Tax tips (CLAUDE.md rule 6)
+
+@Test func everyTipHasAnOfficialSourceAndDate() throws {
+    for category in rules.categories {
+        let tip = try #require(category.tip, "\(category.id) has no tip")
+        #expect(!tip.text.isEmpty)
+        #expect(!tip.sources.isEmpty, "\(category.id) tip has no source")
+        for source in tip.sources {
+            let host = URL(string: source.url)?.host ?? ""
+            #expect(source.url.hasPrefix("https://") && host.hasSuffix("nta.go.jp"), "\(category.id): \(source.url) is not an official NTA page")
+        }
+        #expect(tip.lastChecked.wholeMatch(of: /\d{4}-\d{2}-\d{2}/) != nil, "\(category.id) tip has no last-checked date")
+    }
+}

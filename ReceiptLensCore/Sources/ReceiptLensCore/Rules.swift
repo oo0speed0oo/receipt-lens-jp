@@ -63,7 +63,23 @@ public struct CategoryRule: Decodable, Sendable, Hashable {
     public var id: String
     public var label: String
     public var keywords: [String]
-    public var tip: String?
+    public var tip: Tip?
+}
+
+/// A short tax tip for learning. General information only: it never calculates tax (CLAUDE.md rule 6).
+public struct Tip: Decodable, Sendable, Hashable {
+    public var text: String
+    /// Official pages that were opened when the tip was written.
+    public var sources: [TipSource]
+    /// "YYYY-MM-DD", when the sources were last opened and checked.
+    public var lastChecked: String
+    /// False until the accountant has reviewed the tip.
+    public var reviewedByAccountant: Bool
+}
+
+public struct TipSource: Decodable, Sendable, Hashable {
+    public var title: String
+    public var url: String
 }
 
 public struct DateRules: Decodable, Sendable {
