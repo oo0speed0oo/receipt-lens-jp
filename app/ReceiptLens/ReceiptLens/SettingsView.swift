@@ -15,6 +15,7 @@ struct SettingsView: View {
 
     @State private var editingWord: WordRule?
     @State private var editingNickname: CardNickname?
+    @State private var editingStudyWord: StudyWord?
     @State private var exporting = false
     @State private var importing = false
     @State private var pendingImport: UserSettings?
@@ -27,6 +28,7 @@ struct SettingsView: View {
                 if let error = store.saveError {
                     Text(error).foregroundStyle(.red)
                 }
+                studySection
                 wordsSection
                 nicknamesSection
                 Section {
@@ -57,6 +59,17 @@ struct SettingsView: View {
                     }
                 }
             }
+            .sheet(item: $editingStudyWord) { word in
+                StudyWordEditor(word: word) { saved in
+                    store.update { settings in
+                        if let index = settings.studyWords.firstIndex(where: { $0.id == saved.id }) {
+                            settings.studyWords[index] = saved
+                        } else {
+                            settings.studyWords.append(saved)
+                        }
+                    }
+                }
+            }
             .sheet(item: $editingNickname) { nickname in
                 NicknameEditor(nickname: nickname, brands: AppConfig.rules.cardBrands) { saved in
                     store.update { settings in
@@ -83,15 +96,46 @@ struct SettingsView: View {
                 Button("Cancel", role: .cancel) { pendingImport = nil }
             } message: {
                 if let pendingImport {
-                    Text("The file has \(pendingImport.words.count) words, \(pendingImport.disabledDefaults.count) turned-off words and \(pendingImport.cardNicknames.count) card nicknames. Your current settings will be replaced.")
+                    Text("The file has \(pendingImport.studyWords.count) study words, \(pendingImport.words.count) words, \(pendingImport.disabledDefaults.count) turned-off words and \(pendingImport.cardNicknames.count) card nicknames. Your current settings will be replaced.")
                 }
             }
             .alert(message ?? "", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
                 Button("OK", role: .cancel) {}
             }
-            .confirmationDialog("Remove all your words, turned-off words and card nicknames?", isPresented: $confirmingReset, titleVisibility: .visible) {
+            .confirmationDialog("Remove all your study words, words, turned-off words and card nicknames?", isPresented: $confirmingReset, titleVisibility: .visible) {
                 Button("Reset to built-in rules", role: .destructive) { store.replace(with: UserSettings()) }
             }
+        }
+    }
+
+    private var studySection: some View {
+        Section {
+            ForEach(store.settings.studyWords) { word in
+                Button { editingStudyWord = word } label: {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(word.jp).foregroundStyle(.primary)
+                            Text([word.reading, word.en].filter { !$0.isEmpty }.joined(separator: " · "))
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        if word.inQuiz {
+                            Text("In quiz").font(.caption.bold()).foregroundStyle(.purple)
+                        }
+                    }
+                }
+            }
+            .onDelete { offsets in store.update { $0.studyWords.remove(atOffsets: offsets) } }
+            NavigationLink { GlossaryPicker() } label: {
+                Label("Add from the receipt glossary", systemImage: "text.book.closed")
+            }
+            Button { editingStudyWord = StudyWord(jp: "", reading: "", en: "") } label: {
+                Label("Add your own study word", systemImage: "plus")
+            }
+        } header: {
+            Text("Study words")
+        } footer: {
+            Text("Study words are underlined in purple on scans. Tap one to see its meaning and add it to the quiz.")
         }
     }
 
@@ -246,6 +290,80 @@ private struct WordEditor: View {
         let hasText = !word.text.trimmingCharacters(in: .whitespaces).isEmpty
         let hasMeaning = word.payment != nil || word.categoryID != nil || !(word.english ?? "").trimmingCharacters(in: .whitespaces).isEmpty
         return hasText && hasMeaning
+    }
+}
+
+// MARK: - Study words
+
+private struct StudyWordEditor: View {
+    @State var word: StudyWord
+    let onSave: (StudyWord) -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                TextField("Japanese, as printed", text: $word.jp)
+                TextField("Reading (optional), e.g. ryōshūsho", text: $word.reading)
+                TextField("English meaning", text: $word.en)
+                Toggle("In quiz", isOn: $word.inQuiz)
+            }
+            .navigationTitle("Study word")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") {
+                        word.jp = word.jp.trimmingCharacters(in: .whitespaces)
+                        word.en = word.en.trimmingCharacters(in: .whitespaces)
+                        onSave(word)
+                        dismiss()
+                    }
+                    .disabled(word.jp.trimmingCharacters(in: .whitespaces).isEmpty || word.en.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+            }
+        }
+    }
+}
+
+/// Pick study words from the receipt glossary.
+private struct GlossaryPicker: View {
+    @EnvironmentObject private var store: SettingsStore
+    @State private var search = ""
+
+    var body: some View {
+        List(filtered, id: \.jp) { entry in
+            let added = store.settings.studyWords.contains { $0.jp == entry.jp }
+            Button {
+                store.update { settings in
+                    if added {
+                        settings.studyWords.removeAll { $0.jp == entry.jp }
+                    } else {
+                        settings.studyWords.append(StudyWord(entry))
+                    }
+                }
+            } label: {
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(entry.jp).foregroundStyle(.primary)
+                        Text("\(entry.reading) · \(entry.en)").font(.caption).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Image(systemName: added ? "checkmark.circle.fill" : "plus.circle")
+                        .foregroundStyle(.purple)
+                }
+            }
+        }
+        .searchable(text: $search, prompt: "Japanese, reading or English")
+        .navigationTitle("Receipt glossary")
+    }
+
+    private var filtered: [GlossaryEntry] {
+        let entries = AppConfig.glossary.entries
+        guard !search.isEmpty else { return entries }
+        return entries.filter {
+            $0.jp.contains(search) || $0.reading.localizedCaseInsensitiveContains(search) || $0.en.localizedCaseInsensitiveContains(search)
+        }
     }
 }
 

@@ -110,15 +110,33 @@ struct LinesPanel: View {
     /// Locked on a receipt: blue border, as in the demo GIF.
     var held = false
 
+    @EnvironmentObject private var store: SettingsStore
+    /// The line whose study-word card is open.
+    @State private var openLine: Int?
+
     var body: some View {
         let style = BannerStyle.of(result?.banner)
+        let studyWords = store.settings.studyWords
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
                 ForEach(Array(lines.enumerated()), id: \.offset) { index, line in
                     if index == result?.date.best?.lineIndex, let found = result?.date {
                         DateRow(line: line, found: found, glossary: glossary, color: style.text)
                     } else {
-                        LineRow(translation: translateLine(line, glossary: glossary), color: style.text)
+                        let translation = translateLine(line, glossary: glossary)
+                        let studied = studyWords.filter { word in translation.segments.contains { $0.entry?.jp == word.jp } }
+                        VStack(alignment: .leading, spacing: 6) {
+                            LineRow(translation: translation, color: style.text, studyJP: Set(studied.map(\.jp)))
+                            if openLine == index {
+                                StudyCard(words: studied)
+                            }
+                        }
+                        .contentShape(Rectangle())
+                        .onTapGesture {
+                            // Tap an underlined word for its meaning and reading.
+                            guard !studied.isEmpty else { return }
+                            openLine = openLine == index ? nil : index
+                        }
                     }
                 }
             }
@@ -145,7 +163,7 @@ struct RoundButton: View {
             Image(systemName: systemImage)
                 .font(.title3.weight(.semibold))
                 .foregroundStyle(tint)
-                .frame(width: 48, height: 48)
+                .frame(width: 44, height: 44)
                 .background(fill, in: Circle())
                 .background(Color(.systemBackground), in: Circle())
                 .overlay(Circle().stroke(Color(white: 0.5).opacity(0.4), lineWidth: 1))
@@ -157,6 +175,8 @@ struct RoundButton: View {
 private struct LineRow: View {
     let translation: LineTranslation
     let color: Color
+    /// Study words in this line get a purple underline.
+    var studyJP: Set<String> = []
 
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
@@ -167,7 +187,7 @@ private struct LineRow: View {
                     .foregroundStyle(.secondary)
             }
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(translation.english)
+                englishText
                     .font(.headline)
                     .foregroundStyle(translation.hasUnknownJapanese ? Color.primary.opacity(0.7) : color)
                 if translation.hasUnknownJapanese {
@@ -179,6 +199,53 @@ private struct LineRow: View {
                 }
             }
         }
+    }
+}
+
+private extension LineRow {
+    var englishText: Text {
+        translation.segments.enumerated().reduce(Text("")) { text, item in
+            let (index, segment) = item
+            var piece = Text(segment.text)
+            if let jp = segment.entry?.jp, studyJP.contains(jp) {
+                piece = piece.underline(true, color: .purple)
+            }
+            return text + (index == 0 ? Text("") : Text(" ")) + piece
+        }
+    }
+}
+
+/// Meaning, reading and "Add to quiz" for the study words in a line (demo GIF, frame 3).
+private struct StudyCard: View {
+    let words: [StudyWord]
+    @EnvironmentObject private var store: SettingsStore
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            ForEach(words) { word in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("\(word.jp)\(word.reading.isEmpty ? "" : " (\(word.reading))") = \(word.en)")
+                        .font(.subheadline)
+                        .foregroundStyle(.primary)
+                    Button {
+                        store.update { settings in
+                            if let index = settings.studyWords.firstIndex(where: { $0.id == word.id }) {
+                                settings.studyWords[index].inQuiz.toggle()
+                            }
+                        }
+                    } label: {
+                        Text(word.inQuiz ? "✓ In quiz (tap to remove)" : "+ Add to quiz")
+                            .font(.footnote.bold())
+                            .foregroundStyle(.purple)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(.systemBackground), in: RoundedRectangle(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.purple.opacity(0.4), lineWidth: 1))
     }
 }
 

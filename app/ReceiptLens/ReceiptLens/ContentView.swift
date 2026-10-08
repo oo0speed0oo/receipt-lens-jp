@@ -13,6 +13,7 @@ struct ContentView: View {
     @StateObject private var reader = TextReader()
     @EnvironmentObject private var settings: SettingsStore
     @State private var showingSettings = false
+    @State private var showingQuiz = false
     @Environment(\.scenePhase) private var scenePhase
 
     /// Locked on a receipt until the user taps X. The lines stay in memory only.
@@ -44,6 +45,9 @@ struct ContentView: View {
                 HStack(spacing: 10) {
                     CategoryLabel(categories: result?.isReceipt == true ? result?.categories : nil)
                     Spacer()
+                    RoundButton(systemImage: "graduationcap", label: "Quiz", tint: .purple) {
+                        showingQuiz = true
+                    }
                     RoundButton(systemImage: "gearshape", label: "Settings") {
                         showingSettings = true
                     }
@@ -78,10 +82,14 @@ struct ContentView: View {
         .sheet(isPresented: $showingSettings) {
             SettingsView()
         }
-        .onChange(of: showingSettings) { showing in
-            // No reading behind the settings sheet; carry on afterwards unless a receipt is held.
-            reader.setPaused(showing || heldLines != nil)
-            if !showing { tracker.reset() }
+        // The quiz is its own full screen, so it never covers the scan banner.
+        .fullScreenCover(isPresented: $showingQuiz) {
+            QuizView()
+        }
+        .onChange(of: showingSettings || showingQuiz) { away in
+            // No reading behind Settings or the quiz; carry on afterwards unless a receipt is held.
+            reader.setPaused(away || heldLines != nil)
+            if !away { tracker.reset() }
         }
         .onAppear {
             reader.start()

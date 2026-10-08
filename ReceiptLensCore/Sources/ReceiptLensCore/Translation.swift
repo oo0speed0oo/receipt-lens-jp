@@ -10,6 +10,14 @@ public struct LineTranslation: Sendable, Equatable {
     /// On iOS 16 and 17 those lines get the yellow flag; on iOS 18 Apple Translation can fill them in.
     public var hasUnknownJapanese: Bool
     public var glossaryMatches: [GlossaryMatch]
+    /// `english` in pieces, so the screen can underline the study words.
+    public var segments: [TranslatedSegment]
+}
+
+/// A piece of a translated line. `entry` is set when the piece is a glossary word put into English.
+public struct TranslatedSegment: Sendable, Equatable {
+    public var text: String
+    public var entry: GlossaryEntry?
 }
 
 /// Replaces each glossary word in the line with its English, longest words first.
@@ -17,22 +25,27 @@ public func translateLine(_ line: String, glossary: Glossary) -> LineTranslation
     let normalized = normalize(line)
     let matches = glossaryMatches(in: normalized, glossary: glossary)
 
-    var english = ""
+    var segments: [TranslatedSegment] = []
     var cursor = 0
     let text = normalized as NSString
+    func addPlain(_ piece: String) {
+        let trimmed = piece.split(separator: " ", omittingEmptySubsequences: true).joined(separator: " ")
+        if !trimmed.isEmpty { segments.append(TranslatedSegment(text: trimmed, entry: nil)) }
+    }
     for match in matches {
-        english += text.substring(with: NSRange(location: cursor, length: match.range.location - cursor))
-        english += " \(match.entry.en) "
+        addPlain(text.substring(with: NSRange(location: cursor, length: match.range.location - cursor)))
+        segments.append(TranslatedSegment(text: match.entry.en, entry: match.entry))
         cursor = match.range.location + match.range.length
     }
-    english += text.substring(from: cursor)
-    english = english.split(separator: " ", omittingEmptySubsequences: true).joined(separator: " ")
+    addPlain(text.substring(from: cursor))
+    let english = segments.map(\.text).joined(separator: " ")
 
     return LineTranslation(
         original: normalized,
         english: english,
         hasUnknownJapanese: containsJapanese(english),
-        glossaryMatches: matches
+        glossaryMatches: matches,
+        segments: segments
     )
 }
 

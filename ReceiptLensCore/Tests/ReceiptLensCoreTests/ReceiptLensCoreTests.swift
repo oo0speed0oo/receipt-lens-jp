@@ -375,3 +375,43 @@ private func feed(_ readings: [(lines: [String], isReceipt: Bool, at: Double)]) 
     let payment = readPayment(lines: lines, rules: rules)
     #expect(cardNickname(for: payment, lines: lines, nicknames: [CardNickname(brand: nil, last4: "1234", nickname: "x")]) == nil)
 }
+
+// MARK: - Study words and quiz
+
+@Test func segmentsMarkGlossaryWords() {
+    let line = translateLine("乗車券 ¥1,980", glossary: glossary)
+    #expect(line.segments.map(\.text) == ["Train ticket", "¥1,980"])
+    #expect(line.segments[0].entry?.jp == "乗車券")
+    #expect(line.segments[1].entry == nil)
+}
+
+@Test func studyWordUnknownToGlossaryIsAdded() {
+    var settings = UserSettings()
+    settings.studyWords = [StudyWord(jp: "ランチ", reading: "ranchi", en: "Lunch")]
+    let edited = applying(settings, to: rules, glossary: glossary)
+    let line = translateLine("ランチ", glossary: edited.glossary)
+    #expect(line.english == "Lunch")
+    #expect(line.segments.first?.entry?.reading == "ranchi")
+}
+
+@Test func studyWordsSurviveSaving() throws {
+    var settings = UserSettings()
+    settings.studyWords = [StudyWord(jp: "乗車券", reading: "jōshaken", en: "Train ticket", inQuiz: true)]
+    #expect(try UserSettings.load(from: settings.encoded()) == settings)
+}
+
+@Test func quizUsesOnlyQuizWords() {
+    let words = [StudyWord(jp: "a", reading: "", en: "A", inQuiz: true), StudyWord(jp: "b", reading: "", en: "B")]
+    #expect(QuizSession(words: words).remaining.map(\.jp) == ["a"])
+}
+
+@Test func quizAgainMovesCardToTheBack() {
+    let words = ["a", "b"].map { StudyWord(jp: $0, reading: "", en: $0, inQuiz: true) }
+    var quiz = QuizSession(words: words, shuffle: false)
+    quiz.answer(knewIt: false)
+    #expect(quiz.remaining.map(\.jp) == ["b", "a"])
+    quiz.answer(knewIt: true)
+    quiz.answer(knewIt: true)
+    #expect(quiz.isFinished)
+    #expect(quiz.answered == 3)
+}

@@ -9,6 +9,8 @@ public struct UserSettings: Codable, Sendable, Equatable {
     /// Built-in words the owner turned off, as `WordKey.id` strings.
     public var disabledDefaults: Set<String> = []
     public var cardNicknames: [CardNickname] = []
+    /// The owner's study list: underlined in purple on scans, and the source of the quiz.
+    public var studyWords: [StudyWord] = []
 
     public init() {}
 
@@ -34,6 +36,7 @@ public struct UserSettings: Codable, Sendable, Equatable {
         words = try container.decodeIfPresent([WordRule].self, forKey: .words) ?? []
         disabledDefaults = try container.decodeIfPresent(Set<String>.self, forKey: .disabledDefaults) ?? []
         cardNicknames = try container.decodeIfPresent([CardNickname].self, forKey: .cardNicknames) ?? []
+        studyWords = try container.decodeIfPresent([StudyWord].self, forKey: .studyWords) ?? []
     }
 }
 
@@ -78,6 +81,26 @@ public struct CardNickname: Codable, Sendable, Equatable, Identifiable {
     }
 }
 
+/// A word the owner is learning.
+public struct StudyWord: Codable, Sendable, Equatable, Identifiable {
+    public var id = UUID()
+    public var jp: String
+    public var reading: String
+    public var en: String
+    public var inQuiz: Bool = false
+
+    public init(jp: String, reading: String, en: String, inQuiz: Bool = false) {
+        self.jp = jp
+        self.reading = reading
+        self.en = en
+        self.inQuiz = inQuiz
+    }
+
+    public init(_ entry: GlossaryEntry) {
+        self.init(jp: entry.jp, reading: entry.reading, en: entry.en)
+    }
+}
+
 /// Names one built-in word so it can be turned off.
 public enum WordKey {
     public static func payment(_ method: PaymentMethod, _ text: String) -> String { "payment.\(method.rawValue):\(text)" }
@@ -114,6 +137,12 @@ public func applying(_ settings: UserSettings, to rules: Rules, glossary: Glossa
             glossary.entries.removeAll { $0.jp == text }
             glossary.entries.append(GlossaryEntry(jp: text, reading: "", en: english))
         }
+    }
+    // A study word the glossary does not know is added, so it is found and underlined on scans.
+    for word in settings.studyWords {
+        let text = word.jp.trimmingCharacters(in: .whitespaces)
+        guard !text.isEmpty, !word.en.isEmpty, !glossary.entries.contains(where: { $0.jp == text }) else { continue }
+        glossary.entries.append(GlossaryEntry(jp: text, reading: word.reading, en: word.en))
     }
     return (rules, glossary)
 }
