@@ -109,6 +109,8 @@ struct LinesPanel: View {
     let glossary: Glossary
     /// Locked on a receipt: blue border, as in the demo GIF.
     var held = false
+    /// Apple Translation results (iOS 18 and up), keyed by the normalized line.
+    var machineTranslations: [String: String] = [:]
 
     @EnvironmentObject private var store: SettingsStore
     /// The line whose study-word card is open.
@@ -126,7 +128,8 @@ struct LinesPanel: View {
                         let translation = translateLine(line, glossary: glossary)
                         let studied = studyWords.filter { word in translation.segments.contains { $0.entry?.jp == word.jp } }
                         VStack(alignment: .leading, spacing: 6) {
-                            LineRow(translation: translation, color: style.text, studyJP: Set(studied.map(\.jp)))
+                            LineRow(translation: translation, color: style.text, studyJP: Set(studied.map(\.jp)),
+                                    machine: translation.hasUnknownJapanese ? machineTranslations[translation.original] : nil)
                             if openLine == index {
                                 StudyCard(words: studied)
                             }
@@ -177,25 +180,39 @@ private struct LineRow: View {
     let color: Color
     /// Study words in this line get a purple underline.
     var studyJP: Set<String> = []
+    /// Apple's translation of a line the glossary does not know.
+    var machine: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
-            // Small gray Japanese above, only when the English line is different.
-            if translation.english != translation.original {
+            // Small gray Japanese above, only when the line shown is different.
+            if translation.english != translation.original || machine != nil {
                 Text(translation.original)
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                englishText
-                    .font(.headline)
-                    .foregroundStyle(translation.hasUnknownJapanese ? Color.primary.opacity(0.7) : color)
-                if translation.hasUnknownJapanese {
-                    // Lines the glossary does not know stay in Japanese with a yellow flag (DECISIONS.md).
-                    Image(systemName: "flag.fill")
+            if let machine {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(machine)
+                        .font(.headline.weight(.regular))
+                        .foregroundStyle(color)
+                    // Machine translation can be wrong, so it is always marked.
+                    Text("🌐")
                         .font(.caption2)
-                        .foregroundStyle(.orange)
-                        .accessibilityLabel("Not in glossary")
+                        .accessibilityLabel("Translated by Apple")
+                }
+            } else {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    englishText
+                        .font(.headline)
+                        .foregroundStyle(translation.hasUnknownJapanese ? Color.primary.opacity(0.7) : color)
+                    if translation.hasUnknownJapanese {
+                        // Lines the glossary does not know stay in Japanese with a yellow flag (DECISIONS.md).
+                        Image(systemName: "flag.fill")
+                            .font(.caption2)
+                            .foregroundStyle(.orange)
+                            .accessibilityLabel("Not in glossary")
+                    }
                 }
             }
         }
@@ -308,7 +325,9 @@ struct CategoryLabel: View {
         Button { showingTips = true } label: {
             HStack(spacing: 6) {
                 Text(text(found: found, mixed: mixed))
-                    .lineLimit(2)
+                    // One category stays on one line and shrinks rather than break "Transportation".
+                    .lineLimit(mixed ? 2 : 1)
+                    .minimumScaleFactor(0.7)
                 if hasTips {
                     // Tap-for-tip.
                     Image(systemName: "lightbulb.max")
@@ -323,6 +342,7 @@ struct CategoryLabel: View {
             .background(Color(.systemBackground), in: RoundedRectangle(cornerRadius: 8))
         }
         .buttonStyle(.plain)
+        .layoutPriority(1)
         .disabled(!hasTips)
         .accessibilityHint(hasTips ? "Shows a tax tip" : "")
         .sheet(isPresented: $showingTips) {

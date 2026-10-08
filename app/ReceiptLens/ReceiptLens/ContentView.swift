@@ -19,6 +19,8 @@ struct ContentView: View {
     /// Locked on a receipt until the user taps X. The lines stay in memory only.
     @State private var heldLines: [String]?
     @State private var tracker = SteadinessTracker()
+    /// Apple Translation results for the held receipt (iOS 18 and up). Memory only.
+    @State private var machineTranslations: [String: String] = [:]
 
     var body: some View {
         let lines = heldLines ?? Self.demo?.lines ?? reader.lines
@@ -40,7 +42,13 @@ struct ContentView: View {
                     // Leave the middle clear so the receipt can be lined up.
                     Spacer()
                 } else {
-                    LinesPanel(lines: lines, result: result, glossary: settings.glossary, held: held)
+                    LinesPanel(lines: lines, result: result, glossary: settings.glossary, held: held,
+                               machineTranslations: machineTranslations)
+                        .background {
+                            if #available(iOS 18.0, *), held {
+                                LineTranslationRunner(lines: unknownLines(lines), results: $machineTranslations)
+                            }
+                        }
                 }
                 HStack(spacing: 10) {
                     CategoryLabel(categories: result?.isReceipt == true ? result?.categories : nil)
@@ -114,7 +122,15 @@ struct ContentView: View {
         reader.setPaused(true)
     }
 
+    /// Lines with Japanese the glossary does not know, normalized, for Apple Translation.
+    private func unknownLines(_ lines: [String]) -> [String] {
+        lines.map { translateLine($0, glossary: settings.glossary) }
+            .filter(\.hasUnknownJapanese)
+            .map(\.original)
+    }
+
     private func release() {
+        machineTranslations = [:]
         heldLines = nil
         tracker.reset()
         reader.setPaused(false)

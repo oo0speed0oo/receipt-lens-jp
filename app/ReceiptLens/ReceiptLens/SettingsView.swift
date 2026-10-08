@@ -29,6 +29,9 @@ struct SettingsView: View {
                     Text(error).foregroundStyle(.red)
                 }
                 studySection
+                if #available(iOS 18.0, *) {
+                    AppleTranslationSection()
+                }
                 wordsSection
                 nicknamesSection
                 Section {

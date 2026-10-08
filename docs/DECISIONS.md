@@ -53,7 +53,7 @@ Blue and red appear only when at least two signals agree. Otherwise the banner i
 ## Facts found by search (confirm before relying on them)
 - TestFlight builds stay available for 90 days after upload. Builds for members of the App Store Connect team do not need TestFlight App Review.
 - Apple's Vision text reader supports Japanese on-device. Confirmed 2026-10-08 on the owner's iPhone 14: ja-JP is listed as supported and reading of a real receipt is good. The app uses camera + Vision (VNRecognizeTextRequest revision 3, iOS 16+) rather than DataScannerViewController, which needs an A12 chip or newer and has no light control.
-- Apple's programmatic Translation needs iOS 18 and does not run in the iOS Simulator, according to a developer blog. Confirm in Apple's documentation.
+- Apple's in-app Translation (`translationTask`, `TranslationSession`, `LanguageAvailability`) needs iOS 18 and does not run in the iOS Simulator. Confirmed 2026-10-08 in Apple's documentation (developer.apple.com/documentation/translation) and the WWDC24 session "Meet the Translation API", which says it uses on-device models that iOS downloads once after the person approves. The app only translates when the language is already downloaded; the download starts from Settings. Not yet tested on a real iPhone.
 
 ## Open questions
 - [ ] What is the oldest iPhone on the team? If all run iOS 18, the two-tier setup can go.
