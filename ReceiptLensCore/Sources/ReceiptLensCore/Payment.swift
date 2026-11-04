@@ -22,6 +22,19 @@ public struct PaymentResult: Sendable, Equatable {
     public var scores: [PaymentMethod: Int]
     /// The different keywords found for each method.
     public var signals: [PaymentMethod: [String]]
+    /// Why the banner is what it is; for yellow, the reason to show.
+    public var reason: PaymentReason
+}
+
+public enum PaymentReason: Sendable, Equatable {
+    /// Exactly one method qualified.
+    case clear
+    /// No payment words at all, for example a receipt that only prints 受領金額.
+    case notPrinted
+    /// Two or more methods qualified, for example both card and cash words.
+    case conflict([PaymentMethod])
+    /// Some payment words, but not enough to be sure.
+    case notEnough
 }
 
 /// Scores each payment method from its keywords.
@@ -61,6 +74,15 @@ public func readPayment(lines: [String], rules: Rules) -> PaymentResult {
     }
 
     let method = qualifying.count == 1 ? qualifying[0] : nil
+    let reason: PaymentReason = if method != nil {
+        .clear
+    } else if qualifying.count > 1 {
+        .conflict(qualifying)
+    } else if scores.isEmpty {
+        .notPrinted
+    } else {
+        .notEnough
+    }
     let banner: Banner = switch method {
     case .card: .blue
     case .cash: .red
@@ -81,6 +103,7 @@ public func readPayment(lines: [String], rules: Rules) -> PaymentResult {
         banner: banner,
         cardBrand: cardBrand,
         scores: scores,
-        signals: signals.mapValues { $0.map(\.text).sorted() }
+        signals: signals.mapValues { $0.map(\.text).sorted() },
+        reason: reason
     )
 }

@@ -90,8 +90,14 @@ for file in files {
         continue
     }
     let result = readReceipt(lines: lines, rules: rules, currentYear: currentYear)
-    let category = result.categories.found.isEmpty ? "-" :
-        (result.categories.isMixed ? "Mixed: " : "") + result.categories.found.map(\.id).joined(separator: "+")
+    let reasonNote: String = switch result.payment.reason {
+    case .clear: ""
+    case .notPrinted: " [not printed]"
+    case .conflict: " [conflict]"
+    case .notEnough: " [not enough]"
+    }
+    let category = (result.categories.found.isEmpty ? "-" :
+        (result.categories.isMixed ? "Mixed: " : "") + result.categories.found.map(\.id).joined(separator: "+")) + reasonNote
     var mark = ""
     if let expected {
         scored += 1

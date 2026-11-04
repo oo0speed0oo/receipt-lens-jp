@@ -95,9 +95,21 @@ struct BannerView: View {
             return parts.isEmpty ? "Card brand not printed" : parts.joined(separator: " - ")
         case .red: return "No card info"
         case .green: return payment.signals[.other]?.joined(separator: ", ") ?? ""
-        case .yellow: return payment.scores.isEmpty ? "No payment words found" : "Payment is not clear"
+        case .yellow: return paymentReasonText(payment.reason)
         case .gray: return "Try again"
         }
+    }
+}
+
+/// Why a receipt is yellow, in plain words. Never a guess at the method.
+func paymentReasonText(_ reason: PaymentReason) -> String {
+    switch reason {
+    case .clear: ""
+    case .notPrinted: "Payment not printed"
+    case .conflict(let methods):
+        if Set(methods) == [.card, .cash] { "Card and cash words both found" }
+        else { "Words for more than one payment found" }
+    case .notEnough: "Not enough payment words"
     }
 }
 
@@ -465,7 +477,7 @@ struct SummaryCard: View {
             Text(payment.signals[.other]?.joined(separator: ", ") ?? "Other payment")
         case nil:
             HStack(spacing: 6) {
-                missing("Not clear")
+                missing(paymentReasonText(payment.reason))
                 checkTag
             }
         }

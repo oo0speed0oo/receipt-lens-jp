@@ -37,3 +37,8 @@ Goal: tonight the app on the owner's iPhone shows the right color and the right 
 - Step 2: committed (3b8aaa1), without `samples/`.
 - Step 3: `receipt-check` 10 of 10 banners right, all dates high confidence. Owner confirmed cash-05 was paid in cash. Categories look off on some photos (for example 電話 next to a phone number gives "Utilities and phone"); not in scope tonight.
 - Step 4: built to the owner's iPhone; card, cash, IC card and no-payment receipts all showed the right color and date.
+- Step 5 (UPGRADE_BRIEF 3, 5, 7), each committed with tests:
+  - Date chosen by label (精算時刻, 発行 ... win; 入庫時刻 ignored unless alone).
+  - Weekday check: 6 of 10 photos print a weekday, all 6 agree with the date.
+  - Yellow reason: "Payment not printed", "Card and cash words both found" or "Not enough payment words". check-04 reports not printed.
+  - 89 tests pass; receipt-check still 10 of 10 with the same dates. Not yet scanned on the phone after these three changes.

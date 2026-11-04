@@ -552,3 +552,39 @@ private func store(_ lines: [String]) -> StoreName? {
     #expect(result.best?.weekdayMatches == nil)
     #expect(result.confidence == .high)
 }
+
+// MARK: - Why the banner is yellow (UPGRADE_BRIEF step 7)
+
+@Test func receiptWithNoPaymentWordsSaysNotPrinted() {
+    let result = readReceipt(lines: ["受領金額 600円", "適用税率:10%(税込)"], rules: rules, currentYear: thisYear)
+    #expect(result.isReceipt)
+    #expect(result.banner == .yellow)
+    #expect(result.payment.reason == .notPrinted)
+}
+
+@Test func cardAndCashTogetherIsAConflict() {
+    let reason = readPayment(lines: ["現金", "お釣り", "クレジット", "VISA"], rules: rules).reason
+    #expect(reason == .conflict([.cash, .card]))
+}
+
+@Test func oneWeakWordIsNotEnough() {
+    #expect(readPayment(lines: ["現金 ¥500"], rules: rules).reason == .notEnough)
+}
+
+@Test func clearPaymentHasNoReasonToShow() {
+    #expect(readPayment(lines: ["お預り ¥1,000", "お釣り ¥350"], rules: rules).reason == .clear)
+}
+
+// UPGRADE_BRIEF test lines (made-up numbers): payment from slip and IC wording.
+
+@Test func cashWithoutTheWordGenkinIsRed() {
+    #expect(readPayment(lines: ["投入金額 500円", "釣銭金額 0円"], rules: rules).banner == .red)
+}
+
+@Test func narrowKatakanaCardSlipIsBlue() {
+    #expect(readPayment(lines: ["ｸﾚｼﾞｯﾄｶｰﾄﾞ 100円", "承認No. 0000001"], rules: rules).banner == .blue)
+}
+
+@Test func transitICIsGreenNotCard() {
+    #expect(readPayment(lines: ["<交通系電子マネー情報>", "カード番号 : JE*****0000", "カード残高 : 990円"], rules: rules).banner == .green)
+}
