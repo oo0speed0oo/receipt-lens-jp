@@ -92,13 +92,25 @@ public func readDate(lines: [String], rules: Rules, currentYear: Int) -> DateRes
         best = candidates[0]
         confidence = .high
     default:
-        let withTime = candidates.filter(\.nextToTime)
-        let datesWithTime = Set(withTime.map(\.date))
-        if datesWithTime.count == 1 {
+        // 1. A date with a payment label (精算時刻, 発行 ...) wins.
+        let paid = candidates.filter { hasLabel(rules.dates.paymentLabels, near: $0.lineIndex, in: lines, candidates: candidates) }
+        // 2. Otherwise ignore entry times (入庫時刻 ...) unless nothing else is left.
+        let notEntry = candidates.filter { !hasLabel(rules.dates.entryLabels, near: $0.lineIndex, in: lines, candidates: candidates) }
+        let pool = notEntry.isEmpty ? candidates : notEntry
+        let withTime = pool.filter(\.nextToTime)
+        if Set(paid.map(\.date)).count == 1 {
+            best = paid[0]
+            confidence = .high
+        } else if Set(pool.map(\.date)).count == 1 {
+            best = pool[0]
+            confidence = .high
+        } else if Set(withTime.map(\.date)).count == 1 {
+            // 3. Then the only date next to a time.
             best = withTime[0]
             confidence = .high
         } else {
-            best = candidates.min { $0.lineIndex < $1.lineIndex }
+            // 4. Still unclear: the top one, with the yellow "Check" flag.
+            best = pool.min { $0.lineIndex < $1.lineIndex }
             confidence = .low
         }
     }
@@ -107,6 +119,18 @@ public func readDate(lines: [String], rules: Rules, currentYear: Int) -> DateRes
     }
 
     return DateResult(best: best, confidence: confidence, candidates: candidates)
+}
+
+/// True when one of `labels` is on the date's line, or on the line just above when that line has no date itself.
+private func hasLabel(_ labels: [String]?, near lineIndex: Int, in lines: [String], candidates: [DateCandidate]) -> Bool {
+    guard let labels, !labels.isEmpty else { return false }
+    func contains(_ index: Int) -> Bool {
+        let line = normalize(lines[index])
+        return labels.contains { line.contains(normalize($0)) }
+    }
+    if contains(lineIndex) { return true }
+    let above = lineIndex - 1
+    return above >= 0 && !candidates.contains { $0.lineIndex == above } && contains(above)
 }
 
 /// Turns captured groups into a date. Three groups are year, month, day (a 2-digit year means 20YY).

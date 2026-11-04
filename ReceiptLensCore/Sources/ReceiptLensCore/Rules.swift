@@ -87,6 +87,10 @@ public struct TipSource: Decodable, Sendable, Hashable {
 public struct DateRules: Decodable, Sendable {
     public var eras: [Era]
     public var patterns: [DatePattern]
+    /// Words that mark the payment date, such as 精算時刻. Optional in older rules files.
+    public var paymentLabels: [String]?
+    /// Words that mark an entry time on parking receipts, such as 入庫時刻.
+    public var entryLabels: [String]?
 }
 
 public struct Era: Decodable, Sendable {

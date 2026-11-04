@@ -494,3 +494,35 @@ private func store(_ lines: [String]) -> StoreName? {
 @Test func paymentWordsAreNotStoreNames() {
     #expect(store(["クレジット", "2026/10/03", "合計 ¥500"]) == nil)
 }
+
+// MARK: - Date chosen by label (UPGRADE_BRIEF step 3)
+
+@Test func overnightParkingUsesThePaymentDate() {
+    // Both dates have a time; before this rule the top (entry) date won with low confidence.
+    let result = date(["入庫時刻 2026年10月 5日(月) 22:10", "精算時刻 2026年10月 6日(火) 07:30"])
+    #expect(result.best?.date == ReceiptDate(year: 2026, month: 10, day: 6))
+    #expect(result.confidence == .high)
+}
+
+@Test func paymentLabelOnTheLineAboveCounts() {
+    let result = date(["入場時刻", "2026/10/05 22:10", "出場時刻", "2026/10/06 07:30"])
+    #expect(result.best?.date == ReceiptDate(year: 2026, month: 10, day: 6))
+    #expect(result.confidence == .high)
+}
+
+@Test func entryDateIsIgnoredWhenAnotherDateExists() {
+    let result = date(["入庫時刻 2026/10/05 22:10", "2026/10/06"])
+    #expect(result.best?.date == ReceiptDate(year: 2026, month: 10, day: 6))
+    #expect(result.confidence == .high)
+}
+
+@Test func entryDateAloneIsStillUsed() {
+    let result = date(["入庫時刻 2026/10/05 22:10"])
+    #expect(result.best?.date == ReceiptDate(year: 2026, month: 10, day: 5))
+}
+
+@Test func issuedDateWinsOverOtherDates() {
+    let result = date(["有効期限 2027/01/31", "2026/10/20", "発行 2026/10/23"])
+    #expect(result.best?.date == ReceiptDate(year: 2026, month: 10, day: 23))
+    #expect(result.confidence == .high)
+}

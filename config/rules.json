@@ -229,6 +229,9 @@
       { "id": "era_abbrev", "regex": "([RHS])\\.?(\\d{1,2})[./](\\d{1,2})[./](\\d{1,2})", "example": "R8.10.3" },
       { "id": "short_year", "regex": "(\\d{2})[/.](\\d{1,2})[/.](\\d{1,2})", "example": "26/10/03", "lowConfidence": true }
     ],
+    "paymentLabels": ["精算時刻", "精算日時", "出場時刻", "出庫時刻", "利用日時", "取引日", "発行"],
+    "entryLabels": ["入庫時刻", "入場時刻", "入庫日時"],
+    "labels": "When a receipt shows several different dates, a date with a payment label (on its line or the line just above) wins. Dates with an entry label are ignored unless nothing else is left. Parking receipts print both an entry time and a payment time.",
     "spacing": "Dates may have spaces inside, such as 2026年10月 4日(日) (the day is padded with a space). Each date pattern allows optional whitespace between its parts.",
     "validity": "The date must exist on the calendar (no 2月30日), and the year must be from 2000 to next year. Otherwise ignore the match. An era date must not be before that era's start. short_year is read as 20YY and shown with lower confidence.",
     "overlaps": "Patterns overlap: short_year also matches inside 2026/10/03 and R08.10.03. Try patterns in the order listed and drop any later match that overlaps text already matched, or one receipt looks like it has two dates."
