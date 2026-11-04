@@ -526,3 +526,29 @@ private func store(_ lines: [String]) -> StoreName? {
     #expect(result.best?.date == ReceiptDate(year: 2026, month: 10, day: 23))
     #expect(result.confidence == .high)
 }
+
+// MARK: - Weekday check (UPGRADE_BRIEF step 5)
+
+@Test func rightWeekdayKeepsHighConfidence() {
+    // 2026-10-06 is a Tuesday (火).
+    let result = date(["精算時刻 2026年10月 6日(火) 07:30"])
+    #expect(result.best?.date == ReceiptDate(year: 2026, month: 10, day: 6))
+    #expect(result.best?.weekdayMatches == true)
+    #expect(result.confidence == .high)
+}
+
+@Test func wrongWeekdayMeansCheck() {
+    let result = date(["2026年10月 6日(水)"])
+    #expect(result.best?.weekdayMatches == false)
+    #expect(result.confidence == .low)
+}
+
+@Test func fullWidthBracketsAreRead() {
+    #expect(date(["2026年10月4日（日）"]).best?.weekdayMatches == true)
+}
+
+@Test func noWeekdayPrintedIsNotChecked() {
+    let result = date(["2026/10/06 07:30"])
+    #expect(result.best?.weekdayMatches == nil)
+    #expect(result.confidence == .high)
+}

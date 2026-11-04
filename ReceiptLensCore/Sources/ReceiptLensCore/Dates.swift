@@ -24,6 +24,9 @@ public struct DateCandidate: Sendable, Equatable {
     public var nextToTime: Bool
     /// That time, "12:30", when there is one.
     public var time: String?
+    /// When a weekday such as (火) is printed right after the date: whether it agrees with the calendar.
+    /// nil when no weekday is printed. A mismatch usually means a digit was misread.
+    public var weekdayMatches: Bool?
 }
 
 public enum Confidence: String, Sendable {
@@ -72,7 +75,8 @@ public func readDate(lines: [String], rules: Rules, currentYear: Int) -> DateRes
                 }
                 guard let date = makeDate(from: groups, eras: rules.dates.eras, currentYear: currentYear) else { continue }
                 candidates.append(DateCandidate(date: date, lineIndex: lineIndex, range: match.range,
-                                                patternID: pattern.id, nextToTime: nextToTime, time: time))
+                                                patternID: pattern.id, nextToTime: nextToTime, time: time,
+                                                weekdayMatches: checkWeekday(after: match.range, in: line, date: date)))
             }
         }
     }
@@ -117,8 +121,33 @@ public func readDate(lines: [String], rules: Rules, currentYear: Int) -> DateRes
     if let best, rules.dates.patterns.first(where: { $0.id == best.patternID })?.lowConfidence == true {
         confidence = .low
     }
+    // The printed weekday disagrees with the calendar: a digit was probably misread.
+    if best?.weekdayMatches == false {
+        confidence = .low
+    }
 
     return DateResult(best: best, confidence: confidence, candidates: candidates)
+}
+
+/// Reads a weekday printed right after the date, such as 2026年10月 6日(火), and checks it against the calendar.
+/// Returns nil when no weekday follows the date.
+private func checkWeekday(after range: NSRange, in line: String, date: ReceiptDate) -> Bool? {
+    let text = line as NSString
+    let start = range.location + range.length
+    guard start < text.length else { return nil }
+    let rest = text.substring(from: start)
+    // NFKC has already turned （火） into (火).
+    guard let regex = try? NSRegularExpression(pattern: #"^\s*\(\s*([月火水木金土日])\s*\)"#),
+          let match = regex.firstMatch(in: rest, range: NSRange(rest.startIndex..., in: rest)),
+          let dayRange = Range(match.range(at: 1), in: rest)
+    else { return nil }
+
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = TimeZone(identifier: "Asia/Tokyo")!
+    guard let day = calendar.date(from: DateComponents(year: date.year, month: date.month, day: date.day)) else { return nil }
+    // Calendar weekday: 1 is Sunday.
+    let names = ["日", "月", "火", "水", "木", "金", "土"]
+    return names[calendar.component(.weekday, from: day) - 1] == String(rest[dayRange])
 }
 
 /// True when one of `labels` is on the date's line, or on the line just above when that line has no date itself.

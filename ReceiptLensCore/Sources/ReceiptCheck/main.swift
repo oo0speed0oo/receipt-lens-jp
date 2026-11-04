@@ -67,7 +67,12 @@ func readLines(_ url: URL) -> [String]? {
 
 func describe(_ date: DateResult) -> String {
     guard let best = date.best else { return "no date" }
-    let text = String(format: "%04d-%02d-%02d", best.date.year, best.date.month, best.date.day)
+    var text = String(format: "%04d-%02d-%02d", best.date.year, best.date.month, best.date.day)
+    switch best.weekdayMatches {
+    case true?: text += " wd-ok"
+    case false?: text += " wd-NO"
+    case nil: break
+    }
     return date.confidence == .low ? text + " (check)" : text
 }
 
