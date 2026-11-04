@@ -31,3 +31,9 @@ Goal: tonight the app on the owner's iPhone shows the right color and the right 
 
 ## Working rules
 `CLAUDE.md` applies. Say plainly what ran and what did not. The owner is not a developer: short replies, and say exactly what to tap in Xcode.
+
+## Result (2026-11-04)
+- Step 1: `swift test` passed, 73 tests, no fixes needed.
+- Step 2: committed (3b8aaa1), without `samples/`.
+- Step 3: `receipt-check` 10 of 10 banners right, all dates high confidence. Owner confirmed cash-05 was paid in cash. Categories look off on some photos (for example 電話 next to a phone number gives "Utilities and phone"); not in scope tonight.
+- Step 4: built to the owner's iPhone; card, cash, IC card and no-payment receipts all showed the right color and date.

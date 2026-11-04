@@ -19,7 +19,7 @@ Swift was not available in the session that made these edits, so no test was run
 | card-01, card-03, card-10 | blue | Ace Takasago bike parking |
 | card-08 | blue | FamilyMart, AMEX |
 | cash-02, cash-06 | red | Repark, 現金入金額 |
-| cash-05 | red | Soka Station short-term bike parking: no word 現金. This is a reading from the photo. If it was not paid in cash, rename it. |
+| cash-05 | red | Soka Station short-term bike parking: no word 現金. Owner confirmed 2026-11-04 it was paid in cash. |
 | other-07, other-09 | green | Same IC card receipt, two photos |
 | check-04 | yellow | Daiwa House Parking prints no payment method |
 
