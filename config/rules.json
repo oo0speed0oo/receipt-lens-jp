@@ -14,7 +14,8 @@
         { "text": "おつり", "weight": 2 },
         { "text": "釣銭", "weight": 2 },
         { "text": "お預り", "weight": 1 },
-        { "text": "お預かり", "weight": 1 }
+        { "text": "お預かり", "weight": 1 },
+        { "text": "投入金額", "weight": 1 }
       ]
     },
     "card": {
@@ -31,7 +32,8 @@
         { "text": "American Express", "weight": 2 },
         { "text": "Diners", "weight": 2 },
         { "text": "カード", "weight": 1 },
-        { "text": "承認番号", "weight": 1 }
+        { "text": "承認番号", "weight": 1 },
+        { "text": "承認No", "weight": 1 }
       ]
     },
     "other": {
@@ -150,8 +152,8 @@
     },
     {
       "id": "car_parking",
-      "label": "Car and parking",
-      "keywords": ["駐車", "パーキング", "ガソリン", "給油"],
+      "label": "Parking",
+      "keywords": ["駐車", "駐輪", "自転車", "パーキング", "車室", "ガソリン", "給油"],
       "tip": {
         "text": "Coin parking is not covered by the vending machine exception, so keep the receipt from the parking machine. The operator may give a simplified qualified invoice (適格簡易請求書), which does not need the buyer's name.",
         "sources": [
@@ -221,12 +223,13 @@
     ],
     "eraExample": "令和8年 = 8 + 2018 = 2026. 元年 means year 1.",
     "patterns": [
-      { "id": "western_kanji", "regex": "(\\d{4})年(\\d{1,2})月(\\d{1,2})日", "example": "2026年10月3日" },
+      { "id": "western_kanji", "regex": "(\\d{4})\\s*年\\s*(\\d{1,2})\\s*月\\s*(\\d{1,2})\\s*日", "example": "2026年10月3日" },
       { "id": "western_separated", "regex": "(\\d{4})[/.\\-](\\d{1,2})[/.\\-](\\d{1,2})", "example": "2026/10/3" },
-      { "id": "era_kanji", "regex": "(令和|平成|昭和)(元|\\d{1,2})年(\\d{1,2})月(\\d{1,2})日", "example": "令和8年10月3日" },
+      { "id": "era_kanji", "regex": "(令和|平成|昭和)\\s*(元|\\d{1,2})\\s*年\\s*(\\d{1,2})\\s*月\\s*(\\d{1,2})\\s*日", "example": "令和8年10月3日" },
       { "id": "era_abbrev", "regex": "([RHS])\\.?(\\d{1,2})[./](\\d{1,2})[./](\\d{1,2})", "example": "R8.10.3" },
       { "id": "short_year", "regex": "(\\d{2})[/.](\\d{1,2})[/.](\\d{1,2})", "example": "26/10/03", "lowConfidence": true }
     ],
+    "spacing": "Dates may have spaces inside, such as 2026年10月 4日(日) (the day is padded with a space). Each date pattern allows optional whitespace between its parts.",
     "validity": "The date must exist on the calendar (no 2月30日), and the year must be from 2000 to next year. Otherwise ignore the match. An era date must not be before that era's start. short_year is read as 20YY and shown with lower confidence.",
     "overlaps": "Patterns overlap: short_year also matches inside 2026/10/03 and R08.10.03. Try patterns in the order listed and drop any later match that overlaps text already matched, or one receipt looks like it has two dates."
   }
